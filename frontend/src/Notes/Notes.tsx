@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import Alert from 'Components/Alert/Alert';
 import TextField from 'Components/Form/TextField';
@@ -13,26 +13,63 @@ import translate from 'Utilities/String/translate';
 
 import NewNote from './NewNote';
 import { PushNotice } from './NoteActions';
-import { outcomeOf, useNoteTree, useTags } from './notes';
+import { noteAddress, type NoteEntry, outcomeOf, useNoteTree } from './notes';
 import styles from './Notes.module.css';
 import NoteTree from './NoteTree';
 import NoteView from './NoteView';
 import SearchPanel from './SearchPanel';
 
+const LAST_NOTE = 'mnemarr.notes.last';
+
+/** The note read last on this browser, to come back to it, if it is still one the person may read: never an address of anything else. */
+function lastNote(entries: ReadonlyArray<NoteEntry>): string | null {
+  let saved: string | null;
+  try {
+    saved = localStorage.getItem(LAST_NOTE);
+  } catch {
+    return null;
+  }
+  if (!saved?.startsWith('/notes?')) {
+    return null;
+  }
+  const params = new URLSearchParams(saved.slice('/notes?'.length));
+  const found = entries.find((entry) => entry.sourceId === params.get('source') && entry.path === params.get('path'));
+  return found ? noteAddress(found) : null;
+}
+
 /**
- * The notes reader (D-37): the notes a person may read as a tree, and the one they chose rendered. Read-only. The note and the tag
- * are in the address, so that a note can be linked to and the back button works.
+ * The notes reader (D-37): every note a person may read as one tree at the side, the way a file explorer shows them (the categories, then their
+ * folders), and the note they chose next to it. The note is in the address, so that it can be linked to and the back button works; the page opens again on
+ * the note read last.
  */
 export default function Notes() {
   const { can } = usePermissions();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const source = params.get('source');
   const path = params.get('path');
-  const tag = params.get('tag');
   const outcome = outcomeOf(useLocation().state);
   const [filter, setFilter] = useState('');
-  const tree = useNoteTree(tag);
-  const tags = useTags();
+  const tree = useNoteTree();
+  // The page alone (the menu, a bookmark) opens on the note read last; not after something was done here (a note removed), which says so on the page.
+  const bare = source === null && path === null && outcome === null;
+
+  useEffect(() => {
+    if (source && path) {
+      try {
+        localStorage.setItem(LAST_NOTE, noteAddress({ sourceId: source, path }));
+      } catch {
+        // A browser that keeps nothing just opens on the tree.
+      }
+    }
+  }, [source, path]);
+
+  useEffect(() => {
+    const last = bare && tree.data ? lastNote(tree.data.notes) : null;
+    if (last) {
+      navigate(last, { replace: true });
+    }
+  }, [bare, navigate, tree.data]);
 
   const words = filter.trim().toLowerCase();
   const entries = (tree.data?.notes ?? []).filter(
@@ -42,34 +79,25 @@ export default function Notes() {
   return (
     <PageContent title={translate('Notes')}>
       <PageContentBody>
-        <PageHeading scope={translate('Notes')} title={tag ? `#${tag}` : translate('Notes')} />
+        <PageHeading scope={translate('Notes')} title={translate('Notes')} />
         <div className={styles.layout}>
           <div className={styles.side}>
-            {can(permissions.search) && (
-              <section aria-label={translate('Search')}>
-                <SearchPanel />
-              </section>
-            )}
-            {can(permissions.notesWrite) && tree.data && <NewNote sources={tree.data.sources} />}
-            <TextField
-              label={translate('FilterNotes')}
-              onChange={(event) => setFilter(event.target.value)}
-              value={filter}
-            />
-            {tag && (
-              <p>
-                <Link to="/notes">{translate('AllNotes')}</Link>
-              </p>
-            )}
+            <div className={styles.sideTools}>
+              <TextField
+                label={translate('FilterNotes')}
+                onChange={(event) => setFilter(event.target.value)}
+                value={filter}
+              />
+              {can(permissions.notesWrite) && tree.data && <NewNote sources={tree.data.sources} />}
+            </div>
             {tree.isPending && <LoadingIndicator />}
             {tree.isError && <Alert>{translate('NotesError')}</Alert>}
             {tree.data && (
               <NoteTree
                 entries={entries}
-                sources={tree.data.sources}
                 filtering={words !== ''}
-                tag={tag}
                 selected={source && path ? `${source}/${path}` : null}
+                sources={tree.data.sources}
               />
             )}
             {tree.data && tree.data.total > tree.data.notes.length && (
@@ -77,27 +105,13 @@ export default function Notes() {
                 {translate('TreeCut', { shown: tree.data.notes.length, total: tree.data.total })}
               </p>
             )}
-            {tags.data && tags.data.tags.length > 0 && (
-              <section aria-label={translate('Tags')}>
-                <h2 className={styles.sourceName}>{translate('Tags')}</h2>
-                <ul className={styles.tags}>
-                  {tags.data.tags.map((entry) => (
-                    <li key={entry.tag}>
-                      <Link to={`/notes?tag=${encodeURIComponent(entry.tag)}`}>
-                        #{entry.tag} <span className={styles.hint}>{entry.count}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                {tags.data.total > tags.data.tags.length && (
-                  <p className={styles.hint}>
-                    {translate('TagsCut', { shown: tags.data.tags.length, total: tags.data.total })}
-                  </p>
-                )}
-              </section>
-            )}
           </div>
           <div className={styles.main}>
+            {can(permissions.search) && (
+              <section aria-label={translate('Search')} className={styles.searchBar}>
+                <SearchPanel />
+              </section>
+            )}
             <PushNotice git={outcome?.git} />
             {outcome?.notesNotRewritten ? (
               <p className={styles.hint}>{translate('LinksLeftElsewhere', { count: outcome.notesNotRewritten })}</p>
@@ -105,7 +119,7 @@ export default function Notes() {
             {source && path ? (
               <NoteView key={`${source}/${path}`} path={path} sourceId={source} />
             ) : (
-              <p>{translate('SelectANote')}</p>
+              <p className={styles.hint}>{translate('SelectANote')}</p>
             )}
           </div>
         </div>

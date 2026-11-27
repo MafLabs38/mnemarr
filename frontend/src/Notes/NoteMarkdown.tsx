@@ -54,7 +54,7 @@ function NotePre({ children }: Readonly<{ children?: ReactNode }>) {
 function NoteAnchor({ href, children }: Readonly<{ href?: string; children?: ReactNode }>) {
   if (href?.startsWith(NOTE_SCHEME)) {
     const target = parseNoteAddress(href);
-    return target ? <Link to={noteAddress(target, null, target.heading)}>{children}</Link> : <span>{children}</span>;
+    return target ? <Link to={noteAddress(target, target.heading)}>{children}</Link> : <span>{children}</span>;
   }
   if (href?.startsWith(UNRESOLVED_SCHEME)) {
     return (

@@ -4,3 +4,8 @@ import '@testing-library/jest-dom/vitest';
 afterEach(() => {
   document.title = '';
 });
+
+// What a page keeps in the browser (the note read last, the chat) must not leak from one test to the next.
+afterEach(() => {
+  localStorage.clear();
+});
