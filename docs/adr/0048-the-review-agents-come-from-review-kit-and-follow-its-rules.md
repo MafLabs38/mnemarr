@@ -2,7 +2,7 @@
 
 - **Status**: proposed (accepted when the pull request that carries it is merged)
 - **Date**: 2026-11-30
-- **Spec**: D-69; refines D-23 and supersedes D-32 in part ([0008](0008-same-quality-chain-as-portarr.md)); changes how point 2 of [0014](0014-the-agent-merges-technical-pull-requests.md) is read
+- **Spec**: D-69; refines D-23 (D-32 holds, carried by the kit) ([0008](0008-same-quality-chain-as-portarr.md)); changes how point 2 of [0014](0014-the-agent-merges-technical-pull-requests.md) is read
 
 ## Context
 
@@ -20,6 +20,6 @@ The four review agents of this repository and its review workflow were copies of
 ## Consequences
 
 - `.claude/agents/` leaves this repository; the agents and the `review-triage` skill are installed on the developer's machine by the kit (`scripts/install-local.sh`), and the `review-vertical` skill checks that the installed version is the pinned one.
-- **D-32 is superseded in part.** The kit's action keeps the model without a shell, prepares the diff in a step with no model and edits only a comment of the Actions bot, and forks still get no secret. It does not keep three things this repository had: a separate job with no model that **scans the report for secrets before posting it**, deny rules on the places a process keeps what must not be read, and the check that no committed link leaves the checkout; and the model now has a write tool (for its report) in a job that holds `pull-requests: write`. The boundary of D-32 is unchanged (same-repository branch authors are trusted with the secrets), so the residual risk is a report that a steered model fills with a secret it could read; the scan before publishing is asked of review-kit, where it would protect every project, rather than kept here as a fork of the action.
+- **D-32 holds, carried by the kit.** Since review-kit v1.1.0 the kit's actions keep this repository's trust boundary for every project: the model job has no write permission, no shell and no write tool (its report is its final message), its subprocesses are isolated from the secrets, a committed link that leaves the checkout stops it, the places a process keeps what must not be read are denied; a second job with no model withholds a report that looks like it carries a secret and edits only a comment of the Actions bot. Forks still get no secret, and same-repository branch authors are trusted with the secrets, as before.
 - Mnemarr has no register of review decisions (the kit's `review-decisions` workflow and `docs/review-decisions/`): the answers stay in the *Review* section of each pull request. Adding the register is a separate decision.
 - What the review checks now depends on a second repository: only the maintainer merges into its `main`, and this repository moves to a new version only through a pull request that the maintainer merges.
