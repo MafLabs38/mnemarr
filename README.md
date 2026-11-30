@@ -44,6 +44,7 @@ Mnemarr stores what assistants and people learn, and finds it again by meaning (
 |---|---|
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow, conventions, development setup |
 | [docs/TESTING.md](docs/TESTING.md) | Testing strategy and CI gates |
+| [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) | What the review agents protect, and from whom (one page) |
 | [docs/DESIGN.md](docs/DESIGN.md) | Interface guidelines (Portarr's, plus what is specific to Mnemarr) |
 | [CLAUDE.md](CLAUDE.md) | Rules for AI assistants working in this repository |
 
@@ -56,7 +57,7 @@ collector/      the collector agent (Rust), for Windows and Linux
 tests/e2e/      Playwright tests and the stack they run against
 deploy/         deployment examples
 docs/           specification, decisions, testing strategy
-.claude/        the four review agents and the review skill
+.claude/        the project's notes for the review agents (review/) and the skills to develop and review a vertical
 ```
 
 ## Run it
