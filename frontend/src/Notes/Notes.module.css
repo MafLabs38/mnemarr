@@ -1,53 +1,215 @@
+/* The tree at the side, the note next to it. The side stays in view while the note scrolls, and scrolls by itself. */
 .layout {
   display: grid;
-  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
   align-items: start;
-}
-
-@media (width <= 800px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  gap: 24px;
 }
 
 .side {
+  position: sticky;
+  top: calc(var(--headerHeight) + 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-height: calc(100vh - var(--headerHeight) - 24px);
+}
+
+.sideTools {
   display: grid;
+  gap: 8px;
+}
+
+.sideTools input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.main {
+  display: grid;
+  align-content: start;
   gap: 12px;
   min-width: 0;
 }
 
-.main {
-  min-width: 0;
+.searchBar {
+  display: grid;
+  gap: 6px;
 }
 
-.sourceName {
-  margin: 12px 0 4px;
-  color: var(--inkMuted);
-  font-size: var(--fontSizeMeta);
-  text-transform: uppercase;
+.searchBar label {
+  flex: 1 1 240px;
 }
 
-.tree,
-.tags {
+.searchBar input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* The tree, as a file explorer draws it: rows close together, one step further in per level, a faint guide along each open level. */
+.tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radiusMedium);
+  background-color: var(--paperWarm);
+}
+
+.roots,
+.group {
   margin: 0;
-  padding-left: 14px;
+  padding: 0;
   list-style: none;
 }
 
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  padding-left: 0;
+.category + .category {
+  margin-top: 6px;
 }
 
-.tree summary {
+.categoryHeader {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-bottom: 2px solid var(--kind);
+  border-radius: var(--radiusSmall) var(--radiusSmall) 0 0;
+  background-color: var(--paperWarm);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.noteLink[aria-current='page'] {
+.categoryIcon {
+  flex: none;
+  color: var(--kind);
+}
+
+.categoryTitle {
+  flex: 1 1 auto;
+  min-width: 0;
   font-weight: 700;
+}
+
+.categoryWhere {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 8px 2px 28px;
+  color: var(--inkMuted);
+  font-size: var(--fontSizeMeta);
+}
+
+.group {
+  position: relative;
+}
+
+/* The guide of a level: a thin line under the chevron of its parent. */
+.group .group::before {
+  position: absolute;
+  top: 0;
+  bottom: 4px;
+  left: calc(var(--depth) * 16px - 1px);
+  border-left: 1px solid color-mix(in srgb, var(--kind) 30%, transparent);
+  content: '';
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 8px 2px calc(8px + var(--depth) * 16px);
+  border: 0;
+  border-radius: var(--radiusSmall);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.row:hover,
+.categoryHeader:hover {
+  background-color: var(--paperSunken);
+}
+
+.row:focus-visible,
+.categoryHeader:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* A note has no chevron: it starts where the name of a folder starts. */
+.leaf {
+  padding-left: calc(8px + var(--depth) * 16px + 20px);
+}
+
+.leaf[aria-current] {
+  box-shadow: inset 3px 0 0 var(--kind);
+  background-color: color-mix(in srgb, var(--kind) 28%, transparent);
+  font-weight: 700;
+}
+
+.rowLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowIcon {
+  flex: none;
+  color: var(--inkMuted);
+}
+
+.rowMeta {
+  flex: none;
+  color: var(--inkMuted);
+  font-size: var(--fontSizeMeta);
+  font-weight: 400;
+}
+
+.chevron,
+.chevronOpen {
+  flex: none;
+  color: var(--inkMuted);
+  transition: transform 0.12s;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.empty {
+  margin: 4px 8px 4px 28px;
+}
+
+/* On a phone, the tree comes first, at a fixed height, and the note under it. */
+@media (width <= 800px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    position: static;
+    max-height: none;
+  }
+
+  .tree {
+    max-height: 55vh;
+  }
 }
 
 .noteTitle {
@@ -247,39 +409,6 @@
 
 .kindConversations {
   --kind: var(--warningColor);
-}
-
-.kindSection {
-  margin-top: 16px;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--hairline);
-  border-left: 4px solid var(--kind);
-  border-radius: var(--radiusSmall);
-  background-color: var(--paperWarm);
-}
-
-.kindTitle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 4px;
-  color: var(--ink);
-  font-size: var(--fontSizeBody);
-}
-
-.kindTitle svg {
-  color: var(--kind);
-}
-
-.kindCount {
-  margin-left: auto;
-  color: var(--inkMuted);
-  font-size: var(--fontSizeMeta);
-  font-weight: 400;
-}
-
-.treeSource {
-  margin-top: 8px;
 }
 
 .badge {

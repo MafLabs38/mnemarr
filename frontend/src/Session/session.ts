@@ -51,6 +51,23 @@ export function forgetSessionData(client: QueryClient) {
   client.removeQueries({ predicate: (query) => query.queryKey[1] !== sessionKey[1] });
   // The mutations remember what they were given and what they returned: a password, the secret of a key. None of it outlives the session.
   client.getMutationCache().clear();
+  forgetRememberedPaths();
+}
+
+/** What the browser keeps of the Notes page (the note read last, the folders opened or closed) are paths of the memory: the next person on this browser must not read them (ADR 0049). */
+const rememberedPrefix = 'mnemarr.notes.';
+
+function forgetRememberedPaths() {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter(
+      (key): key is string => key?.startsWith(rememberedPrefix) === true,
+    );
+    for (const key of keys) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // A browser that refuses its storage kept nothing in it.
+  }
 }
 
 /** Nobody is signed in any more. Nobody first, so that the gate leaves the pages; then what they had read goes. */

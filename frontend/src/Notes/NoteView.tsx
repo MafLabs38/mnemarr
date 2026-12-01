@@ -27,7 +27,7 @@ function pageOf(value: string | null): number {
   return Number.isInteger(page) && page > 0 ? page : 0;
 }
 
-/** One note: its title, where it is, its tags, its text, and the notes that link to it. */
+/** One note: its title, where it is, its text, and the notes that link to it. */
 export default function NoteView({ sourceId, path }: Readonly<{ sourceId: string; path: string }>) {
   const [params] = useSearchParams();
   const { data: note, isPending, error } = useNote(sourceId, path, pageOf(params.get('page')));
@@ -80,15 +80,6 @@ export default function NoteView({ sourceId, path }: Readonly<{ sourceId: string
         <output className={styles.notice}>{translate('LongNoteNotice')}</output>
       )}
       <NotePages label={translate('PagesOfTheNote')} note={note} />
-      {note.tags.length > 0 && (
-        <ul aria-label={translate('Tags')} className={styles.tags}>
-          {note.tags.map((tag) => (
-            <li key={tag}>
-              <Link to={`/notes?tag=${encodeURIComponent(tag)}`}>#{tag}</Link>
-            </li>
-          ))}
-        </ul>
-      )}
       {note.sourceKind === 'Conversations' && <ConversationTitle path={note.path} />}
       <NoteActions key={note.version} note={note} />
       <NoteMarkdown note={note} />

@@ -75,11 +75,6 @@ export interface Note {
   rights: NoteRights;
 }
 
-export interface Tag {
-  tag: string;
-  count: number;
-}
-
 /** The notes the person may read and how many there are: a very large vault is cut, and `total` says by how much. */
 export interface NoteListing {
   notes: NoteEntry[];
@@ -88,22 +83,9 @@ export interface NoteListing {
   sources: NoteSource[];
 }
 
-export interface TagListing {
-  tags: Tag[];
-  total: number;
-}
-
 /** The address of the reader for a note: the one place it is built, so that every link to a note goes the same way. */
-export function noteAddress(
-  note: Pick<NoteRef, 'sourceId' | 'path'>,
-  tag?: string | null,
-  heading?: string | null,
-): string {
+export function noteAddress(note: Pick<NoteRef, 'sourceId' | 'path'>, heading?: string | null): string {
   const params = new URLSearchParams({ source: note.sourceId, path: note.path });
-  if (tag) {
-    // The notes of a tag are being read one after the other: the filter stays.
-    params.set('tag', tag);
-  }
   const fragment = heading ? `#${encodeURIComponent(heading)}` : '';
   return `/notes?${params.toString()}${fragment}`;
 }
@@ -128,17 +110,11 @@ function encodePath(path: string): string {
 const TREE_REFRESH_MS = 15_000;
 
 /**
- * The notes the person may read, of one tag when asked. Notes come by themselves (a collector sends the conversations as they go, a source is read again): the page
- * asks again now and then while it is open and seen, so that nobody reloads it to see what arrived.
+ * The notes the person may read. Notes come by themselves (a collector sends the conversations as they go, a source is read again): the page asks again
+ * now and then while it is open and seen, so that nobody reloads it to see what arrived.
  */
-export function useNoteTree(tag: string | null) {
-  return useApiQuery<NoteListing>(tag ? `/notes?tag=${encodeURIComponent(tag)}` : '/notes', {
-    refetchInterval: TREE_REFRESH_MS,
-  });
-}
-
-export function useTags() {
-  return useApiQuery<TagListing>('/notes/tags');
+export function useNoteTree() {
+  return useApiQuery<NoteListing>('/notes', { refetchInterval: TREE_REFRESH_MS });
 }
 
 const SOURCE_ID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -218,7 +194,7 @@ export function useSearch(query: string) {
   return useApiQuery<SearchHit[]>(`/search?q=${encodeURIComponent(query)}`, { enabled: query.trim() !== '' });
 }
 
-/** What a change to the notes makes stale: the tree, a note, the tags, the searches, and the counts of the sources. */
+/** What a change to the notes makes stale: the tree, a note, the searches, and the counts of the sources. */
 const isNotesQuery = (query: { queryKey: readonly unknown[] }) => isApiPath(query, '/notes', '/search', '/sources');
 
 /** What became of the commit of a change to a Git source: pushed, or the code of why not (the commit is kept, and a later sync pushes it). */

@@ -72,9 +72,6 @@ function server(note: Note, extra: (path: string) => ApiAnswer | undefined = () 
     if (method === 'GET' && (path === '/notes' || path.startsWith('/notes?'))) {
       return { body: { notes: entries, total: entries.length, sources: noteSources } };
     }
-    if (method === 'GET' && path === '/notes/tags') {
-      return { body: { tags: [{ tag: 'infra', count: 2 }], total: 1 } };
-    }
     if (method === 'GET' && path.startsWith(`/notes/${S1}/`)) {
       return { body: note };
     }
@@ -85,14 +82,25 @@ function server(note: Note, extra: (path: string) => ApiAnswer | undefined = () 
 const open = `/notes?source=${S1}&path=devops%2Fdocker.md`;
 
 describe('Notes', () => {
-  it('lists the notes by source and folder and opens the one in the address', async () => {
+  it('draws every category at once as one tree, opens the way to the note in the address, and the note', async () => {
     server(noteWith('# Docker\n\nUne image est faite de couches.'));
     renderWithProviders(<Notes />, open, readerSession);
 
     const tree = await screen.findByRole('navigation', { name: 'Notes' });
 
-    expect(within(tree).getByText('cours')).toBeInTheDocument();
-    expect(within(tree).getByText('memoire')).toBeInTheDocument();
+    // Both categories are there, the memory first, each with its whole source.
+    expect(
+      within(tree)
+        .getAllByRole('listitem')
+        .filter((item) => item.hasAttribute('aria-label'))
+        .map((item) => item.getAttribute('aria-label')),
+    ).toEqual(['memoire', 'cours']);
+    expect(within(tree).getByText('Memory vault')).toBeInTheDocument();
+    expect(within(tree).getByText('Knowledge vaults')).toBeInTheDocument();
+    // The folder of the note is open; the other one is not.
+    expect(within(tree).getByRole('button', { name: /devops/u })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(tree).getByRole('button', { name: /decisions/u })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(tree).queryByRole('link', { name: 'Choix du réseau' })).not.toBeInTheDocument();
     expect(within(tree).getByRole('link', { name: 'Docker' })).toHaveAttribute('aria-current', 'page');
     expect(within(tree).getByRole('link', { name: 'Kubernetes' })).toHaveAttribute(
       'href',
@@ -101,22 +109,35 @@ describe('Notes', () => {
     expect(await screen.findByText('Une image est faite de couches.')).toBeInTheDocument();
   });
 
-  it('filters the tree by a part of a title or of a path, and opens the folders that hold the matches', async () => {
+  it('opens and closes a folder with a click', async () => {
     server(noteWith('# Docker'));
-    renderWithProviders(<Notes />, '/notes', readerSession);
+    renderWithProviders(<Notes />, open, readerSession);
     const tree = await screen.findByRole('navigation', { name: 'Notes' });
 
+    await userEvent.click(within(tree).getByRole('button', { name: /decisions/u }));
+    expect(within(tree).getByRole('link', { name: 'Choix du réseau' })).toBeInTheDocument();
+
+    // Even the folder of the note being read closes when asked.
+    await userEvent.click(within(tree).getByRole('button', { name: /devops/u }));
+    expect(within(tree).queryByRole('link', { name: 'Docker' })).not.toBeInTheDocument();
+    expect(within(tree).getByRole('button', { name: /devops/u })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps only what matches a filter, open, in the same tree', async () => {
+    server(noteWith('# Docker'));
+    renderWithProviders(<Notes />, '/notes', readerSession);
+    await screen.findByRole('navigation', { name: 'Notes' });
+
     await userEvent.type(screen.getByLabelText('Filter the notes'), 'decisions/');
+    const tree = screen.getByRole('navigation', { name: 'Notes' });
     expect(within(tree).getByRole('link', { name: 'Choix du réseau' })).toBeInTheDocument();
     expect(within(tree).queryByRole('link', { name: 'Docker' })).not.toBeInTheDocument();
+    expect(within(tree).queryByText('Knowledge vaults')).not.toBeInTheDocument();
     // A word that is in a title only finds it too.
     await userEvent.clear(screen.getByLabelText('Filter the notes'));
     await userEvent.type(screen.getByLabelText('Filter the notes'), 'réseau');
-
     expect(within(tree).getByRole('link', { name: 'Choix du réseau' })).toBeInTheDocument();
     expect(within(tree).queryByRole('link', { name: 'Docker' })).not.toBeInTheDocument();
-    expect(tree.querySelectorAll('details').length).toBeGreaterThan(0);
-    expect([...tree.querySelectorAll('details')].every((folder) => folder.hasAttribute('open'))).toBe(true);
   });
 
   it('shows a note that arrives while the page is open, without a reload', async () => {
@@ -135,8 +156,9 @@ describe('Notes', () => {
         }
         return undefined;
       });
-      renderWithProviders(<Notes />, '/notes', readerSession);
+      renderWithProviders(<Notes />, open, readerSession);
       const tree = await screen.findByRole('navigation', { name: 'Notes' });
+      expect(within(tree).getByRole('link', { name: 'Docker' })).toBeInTheDocument();
       expect(within(tree).queryByText('Arrivée')).not.toBeInTheDocument();
 
       arrived = true;
@@ -174,7 +196,7 @@ describe('Notes', () => {
     expect(within(body).getByText('the ghost')).toHaveAttribute('title', 'No note of this name that you may read');
   });
 
-  it('shows the tags, which lead to the notes that carry them, and the backlinks', async () => {
+  it('shows the backlinks, and no list of tags', async () => {
     server(
       noteWith('# Docker', {
         tags: ['infra'],
@@ -183,10 +205,9 @@ describe('Notes', () => {
     );
     renderWithProviders(<Notes />, open, readerSession);
 
-    const tags = await screen.findByRole('list', { name: 'Tags' });
-    const backlinks = screen.getByRole('region', { name: 'Backlinks' });
+    const backlinks = await screen.findByRole('region', { name: 'Backlinks' });
 
-    expect(within(tags).getByRole('link', { name: '#infra' })).toHaveAttribute('href', '/notes?tag=infra');
+    expect(screen.queryByText('#infra')).not.toBeInTheDocument();
     expect(within(backlinks).getByRole('link', { name: 'Choix du réseau' })).toHaveAttribute(
       'href',
       `/notes?source=${S2}&path=decisions%2Freseau.md`,
@@ -314,32 +335,6 @@ describe('Notes', () => {
     renderWithProviders(<Notes />, open, readerSession);
 
     expect(await screen.findByText('No note links to this one.')).toBeInTheDocument();
-  });
-
-  it('keeps the tag when a note of the tag is opened, so that the notes of the tag can be read one after the other', async () => {
-    server(noteWith('# Docker'));
-    renderWithProviders(<Notes />, '/notes?tag=infra', readerSession);
-    const tree = await screen.findByRole('navigation', { name: 'Notes' });
-
-    expect(within(tree).getByRole('link', { name: 'Docker' })).toHaveAttribute(
-      'href',
-      `/notes?source=${S1}&path=devops%2Fdocker.md&tag=infra`,
-    );
-    await userEvent.click(within(tree).getByRole('link', { name: 'Docker' }));
-
-    expect(await screen.findByRole('heading', { level: 1, name: '#infra' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'All notes' })).toBeInTheDocument();
-  });
-
-  it('asks only for the notes of a tag when one is chosen', async () => {
-    const mock = server(noteWith('# Docker'));
-    renderWithProviders(<Notes />, '/notes?tag=infra', readerSession);
-
-    await screen.findByRole('navigation', { name: 'Notes' });
-
-    expect(mock.mock.calls.map((call) => call[0])).toContain('/api/v1/notes?tag=infra');
-    expect(screen.getByRole('heading', { level: 1, name: '#infra' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'All notes' })).toHaveAttribute('href', '/notes');
   });
 
   describe('treats a note as untrusted text', () => {
@@ -547,29 +542,16 @@ describe('Notes', () => {
     expect(fetchMock.mock.calls.map((call) => call[0])).not.toContainEqual(expect.stringMatching(/accounts|\.\./));
   });
 
-  it('says when the list of notes or of tags was cut, and by how much', async () => {
+  it('says when the list of notes was cut, and by how much', async () => {
     stubApi((_method, path) => {
       if (path === '/notes') {
         return { body: { notes: entries, total: 10_500, sources: noteSources } };
-      }
-      if (path === '/notes/tags') {
-        return { body: { tags: [{ tag: 'infra', count: 2 }], total: 450 } };
       }
       return undefined;
     });
     renderWithProviders(<Notes />, '/notes', readerSession);
 
     expect(await screen.findByText('Showing 3 of 10500 notes: use the search to find the others.')).toBeInTheDocument();
-    expect(await screen.findByText('Showing 1 of 450 tags.')).toBeInTheDocument();
-  });
-
-  it('lists the tags of the notes with how many notes carry each', async () => {
-    server(noteWith('# Docker'));
-    renderWithProviders(<Notes />, '/notes', readerSession);
-
-    const tags = await screen.findByRole('region', { name: 'Tags' });
-
-    expect(within(tags).getByRole('link', { name: '#infra 2' })).toHaveAttribute('href', '/notes?tag=infra');
   });
 
   it.each([

@@ -52,3 +52,4 @@ An accepted ADR is never edited to change its decision: a new ADR supersedes it.
 | [0046](0046-the-start-of-session-hook-is-published-like-ingestion-and-mcp.md) | The start-of-session hook is published like ingestion and MCP, and the interface stays behind the single sign-on | D-67 |
 | [0047](0047-the-chat-takes-dictation-through-a-swappable-transcriber.md) | The chat takes dictation through a swappable transcriber, with a catalog of models as configuration | D-68 |
 | [0048](0048-the-review-agents-come-from-review-kit-and-follow-its-rules.md) | The review agents come from review-kit and follow its rules | D-69 |
+| [0049](0049-the-notes-reader-is-an-explorer-tree-and-no-longer-shows-tags.md) | The notes reader is an explorer tree and no longer shows tags | D-37 |
