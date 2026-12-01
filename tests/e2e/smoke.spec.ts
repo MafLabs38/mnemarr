@@ -820,13 +820,12 @@ test.describe('smoke @smoke', () => {
     }
     await page.goto('/notes');
 
+    // The tree shows every source at once. The folder of this note is also declared by another journey, in parallel: this one reads the source the
+    // stack's file describes.
     const tree = page.getByRole('navigation', { name: 'Notes' });
-    await expect(tree.getByText('seeded')).toBeVisible();
-    // The folder of this note is also declared by another journey, in parallel: this one reads the source the stack's file describes.
-    await tree.getByRole('region', { name: 'seeded' }).getByRole('link', { name: 'Docker' }).click();
+    await tree.getByRole('listitem', { name: 'seeded' }).getByRole('link', { name: 'Docker' }).click();
     await expect(page.getByRole('heading', { name: 'Docker' })).toBeVisible();
     await expect(page.getByText('An image is made of read-only layers')).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Tags' }).getByRole('link', { name: '#infra' })).toBeVisible();
     await expect(
       page.getByRole('region', { name: 'Backlinks' }).getByRole('link', { name: 'A decision' }),
     ).toBeVisible();

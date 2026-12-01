@@ -323,7 +323,7 @@ describe('writing notes', () => {
   it('offers no new note to someone who may not write, and says what to do when no source is open for writing', async () => {
     server();
     const { unmount } = renderWithProviders(<Notes />, '/notes', readerSession);
-    await screen.findByText('Docker');
+    await screen.findByRole('button', { name: /devops/u });
     expect(screen.queryByText('New note')).not.toBeInTheDocument();
     unmount();
 
@@ -336,10 +336,9 @@ describe('writing notes', () => {
   });
 });
 
-describe('the tree of notes', () => {
-  it('groups the sources by kind, each with its icon, its count and its purpose, and says for each source whether it is editable', async () => {
+describe('the categories of notes', () => {
+  it('shows every source at once, in the order of their kind, each with its count, its purpose and whether it is editable', async () => {
     sourcesInTree = [
-      { id: 'm', name: 'memoire', kind: 'Memory', mode: 'ReadOnly', rights: { ...readOnlyRights } },
       cours,
       {
         id: 'd',
@@ -348,21 +347,23 @@ describe('the tree of notes', () => {
         mode: 'ReadOnly',
         rights: { canWrite: false, reason: 'kind-not-writable', role: 'Admin' },
       },
+      { id: 'm', name: 'memoire', kind: 'Memory', mode: 'ReadOnly', rights: { ...readOnlyRights } },
     ];
     server();
     renderWithProviders(<Notes />, '/notes');
 
     const tree = await screen.findByRole('navigation', { name: 'Notes' });
-    const kinds = within(tree)
-      .getAllByRole('heading', { level: 2 })
-      .map((heading) => heading.textContent);
-    expect(kinds).toEqual(['Memory vault0 notes', 'Knowledge vaults1 notes', 'Application documentation0 notes']);
-    expect(within(within(tree).getByRole('region', { name: 'cours' })).getByText('Editable')).toBeInTheDocument();
-    expect(within(within(tree).getByRole('region', { name: 'memoire' })).getByText('Read-only')).toBeInTheDocument();
-    expect(
-      within(within(tree).getByRole('region', { name: 'memoire' })).getByText('No notes yet.'),
-    ).toBeInTheDocument();
-    expect(within(tree).getByText(/Edited there, never here\./u)).toBeInTheDocument();
+    const categories = within(tree)
+      .getAllByRole('listitem')
+      .filter((item) => item.hasAttribute('aria-label'));
+    expect(categories.map((item) => item.getAttribute('aria-label'))).toEqual(['memoire', 'cours', 'portarr']);
+    const [memoire, coursItem, portarr] = categories as [HTMLElement, HTMLElement, HTMLElement];
+    expect(within(memoire).getByText('Memory vault')).toBeInTheDocument();
+    expect(within(memoire).getByText('Read-only')).toBeInTheDocument();
+    expect(within(memoire).getByText('No notes yet.')).toBeInTheDocument();
+    expect(within(coursItem).getByText('Editable')).toBeInTheDocument();
+    expect(within(coursItem).getByRole('button', { name: /devops/u })).toBeInTheDocument();
+    expect(within(portarr).getByTitle(/Edited there, never here\./u)).toBeInTheDocument();
   });
 });
 

@@ -113,4 +113,21 @@ describe('SessionGate', () => {
 
     expect(client.getMutationCache().getAll()).toHaveLength(0);
   });
+
+  it('forgets the paths of the notes that the browser kept when the session ends, and nothing else', async () => {
+    stubApi(() => ({ body: adminSession }));
+    const client = renderGate();
+    await screen.findByText('inside as admin');
+    localStorage.setItem('mnemarr.notes.last', '/notes?source=s&path=server-1%2Fa.md');
+    localStorage.setItem('mnemarr.notes.opened', '["s/server-1"]');
+    localStorage.setItem('mnemarr.notes.closed', '["s/laptop"]');
+    localStorage.setItem('mnemarr.theme', 'dark');
+
+    endSession(client);
+
+    expect(localStorage.getItem('mnemarr.notes.last')).toBeNull();
+    expect(localStorage.getItem('mnemarr.notes.opened')).toBeNull();
+    expect(localStorage.getItem('mnemarr.notes.closed')).toBeNull();
+    expect(localStorage.getItem('mnemarr.theme')).toBe('dark');
+  });
 });
