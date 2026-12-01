@@ -41,8 +41,8 @@ The failure this protocol exists to prevent: push a small change, wait for CI an
 - **The reports of the pipeline's review agents (`ai-review.yml`, posted as comments on the PR) are the review. They are always read, in full, and every finding is answered.** They are paid for: skipping them wastes what they cost. A local review (agents run by hand before the push) is welcome, but it **does not replace** the pipeline's: its reports are on the head commit and they are the ones the maintainer sees. Read them, even when your own agents covered the same ground.
 - **Round 1**: the agents of the pipeline run on the head commit. Triage **every finding in the code** before accepting or declining it, and write the answer to each (fixed, declined with the reason, or discussed with the maintainer) in the *Review* section of the PR.
 - **Batch the corrections.** Collect *all* the findings, decide each one, fix them **together** in one change, run the local gates, push **once**. One finding per push is forbidden.
-- **Round 2 (only if round 1 had a blocker, critical or high finding)**: run the agents to confirm the fixes. Otherwise skip it.
-- **At most two rounds.** After that the PR goes to the maintainer with what is still open written in its *Review* section. A finding that appears in round 2 and is not a regression of the fix is a follow-up, not a blocker.
+- **Round 2 (only if round 1 had a blocking finding)**: run the agents to confirm the fixes. Otherwise skip it.
+- **At most two rounds.** After that the PR goes to the maintainer with what is still open written in its *Review* section. A finding that appears in round 2 and is not a regression of the fix is a follow-up, not blocking.
 
 ### Never skip, never obey blindly: when it is too much, talk
 
@@ -57,14 +57,14 @@ Per the rules of the repository (`CLAUDE.md`, the ADR on who merges what). Then 
 
 ## How to triage a finding
 
-Calibrate to the **threat model and the audience**, not to the reviewer's tone. A self-hosted tool whose notes are written by its operator is not exposed to the same risks as a public service; a finding that needs an attacker the product does not have is *declined with the reason written*.
+The agents rate their findings on the three levels of review-kit (**blocking**, **to fix**, **nit**; [ADR 0048](adr/0048-the-review-agents-come-from-review-kit-and-follow-its-rules.md)); the author checks each one and rates it again. Calibrate to the **threat model** ([THREAT-MODEL.md](THREAT-MODEL.md)) **and the audience**, not to the reviewer's tone. A self-hosted tool whose notes are written by its operator is not exposed to the same risks as a public service; a finding that needs an attacker the product does not have is *declined with the reason written*.
 
 | Finding | Action |
 |---|---|
-| Blocker, critical, high; a real bug; a data-loss or secret-leak path | Fix, with a failing test first. Always. |
-| Medium that is a confirmed defect and cheap to fix | Fix in the batch. |
-| Medium that is a hardening beyond the threat model, a refactor, or a preference | Decline with the reason, or record as a follow-up. |
-| Minor, nitpick | Fix only if it is free in the batch; otherwise ignore. |
+| Blocking: a real bug; a data-loss or secret-leak path, with a realistic scenario | Fix, with a failing test first. Always. |
+| To fix, a confirmed defect and cheap to fix | Fix in the batch. |
+| To fix, a hardening beyond the threat model, a refactor, or a preference | Decline with the reason, or record as a follow-up. |
+| Nit | Fix only if it is free in the batch; otherwise ignore. |
 | "Add feature X", "also handle Y" | Not a finding: it goes to the *not now* list. |
 | Architecture verdict "no" | Blocks. Resolve it, or decide and write why. |
 
