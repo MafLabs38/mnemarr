@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { type InitialEntry, MemoryRouter } from 'react-router-dom';
 
 import type { Identity } from 'Identity/identity';
 import type { Session } from 'Session/session';
@@ -43,7 +43,7 @@ export const readerSession: Session = {
  * Renders a component with what the application gives it: a query client (no retry, so errors show at once), a router, and a
  * signed-in session (an administrator unless another is given).
  */
-export function renderWithProviders(ui: ReactElement, route = '/', session: Session = adminSession) {
+export function renderWithProviders(ui: ReactElement, route: InitialEntry = '/', session: Session = adminSession) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const result = render(
     <QueryClientProvider client={client}>

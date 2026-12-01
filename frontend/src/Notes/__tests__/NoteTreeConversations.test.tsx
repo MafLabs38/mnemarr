@@ -142,6 +142,22 @@ describe('coming back to the notes', () => {
     expect(screen.getByRole('link', { name: 'Dictation' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('stays on the tree after a note was removed, with what the removal said, even when the note read last is still listed', async () => {
+    localStorage.setItem('mnemarr.notes.last', `/notes?source=${MEMORY}&path=mnemarr%2Fdictation.md`);
+    server();
+    renderWithProviders(
+      <Notes />,
+      { pathname: '/notes', state: { outcome: { git: { pushed: false, error: 'sync-failed' } } } },
+      readerSession,
+    );
+
+    // The tree is there, so a redirect to the note read last would have been decided by now.
+    expect(await screen.findByRole('listitem', { name: 'memory' })).toBeInTheDocument();
+    await expect(screen.findByRole('heading', { level: 1, name: 'Dictation' }, { timeout: 300 })).rejects.toThrow();
+    expect(screen.getByText(/Saved and committed, but not pushed yet/u)).toBeInTheDocument();
+    expect(screen.getByText('Choose a note in the list.')).toBeInTheDocument();
+  });
+
   it('opens on the tree alone when the note read last went away', async () => {
     localStorage.setItem('mnemarr.notes.last', `/notes?source=${MEMORY}&path=gone.md`);
     server();
