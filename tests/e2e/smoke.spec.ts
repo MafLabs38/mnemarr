@@ -537,9 +537,10 @@ test.describe('smoke @smoke', () => {
     });
     expect(account.status()).toBe(201);
     const key = await api.post(`/api/v1/accounts/${(await account.json()).id}/keys`, { data: { name: 'e2e' } });
+    // What an MCP client sends: the transport answers as JSON or as an event stream with the answer in it.
     const assistant = await playwright.request.newContext({
       baseURL,
-      extraHTTPHeaders: { 'X-Api-Key': (await key.json()).secret },
+      extraHTTPHeaders: { 'X-Api-Key': (await key.json()).secret, Accept: 'application/json, text/event-stream' },
     });
     const asked = await assistant.post('/mcp', {
       data: {
@@ -549,7 +550,16 @@ test.describe('smoke @smoke', () => {
         params: { name: 'request_collector_enrolment', arguments: { machine, kind: 'always-on' } },
       },
     });
-    const reply = JSON.parse((await asked.json()).result.content[0].text) as { code: string; state: string };
+    const body = await asked.text();
+    const answer = JSON.parse(
+      asked.headers()['content-type']?.includes('text/event-stream')
+        ? (body
+            .split('\n')
+            .find((line) => line.startsWith('data:'))
+            ?.slice('data:'.length) ?? '')
+        : body,
+    ) as { result: { content: { text: string }[] } };
+    const reply = JSON.parse(answer.result.content[0].text) as { code: string; state: string };
     expect(reply.state).toBe('pending');
     const anonymous = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { 'X-Mnemarr-Request': '1' } });
     expect((await anonymous.post('/api/v1/ingest/enrol', { data: { code: reply.code, machine } })).status()).toBe(400);
