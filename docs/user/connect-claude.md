@@ -93,6 +93,17 @@ The program itself is where the way you joined put it, and the commands below ca
 
 What Claude is told when it connects: start from `list_sources`, search the **Memory** source first (consolidated notes, short, each linked to the conversations it came from), and go down to the **Conversations** source only to check a detail. The tools are `list_sources`, `search`, `list_notes`, `read_note` and `list_tags`; with the writing tools on, also `create_note`, `update_note`, `append_to_note`, `rename_note` and `delete_note`; and `request_collector_enrolment`, which asks for a new machine to join (a person approves it on the Machines page). What a key may do is what the role of its account allows: [service accounts and keys](../configuration.md#service-accounts-and-keys).
 
+### On claude.ai, the desktop app and the phone (OAuth)
+
+Claude Code uses a key. The **claude.ai** assistant, the desktop app and the phone connect to a remote MCP server another way, by signing in, once, in the account you already use on claude.ai. It needs an operator who has turned OAuth on ([configuration](../configuration.md#mcp-mcp), [ADR 0051](../adr/0051-oauth-on-the-mcp-endpoint-for-hosted-assistants.md)); if you are the operator, the single sign-on of your identity provider must also let `/mcp` and `/.well-known/oauth-protected-resource` through ([network](../network.md#what-to-publish-and-what-not-to)).
+
+1. In claude.ai, **Settings, Connectors, Add custom connector**: give it a name such as `Mnemarr` and the address `https://mnemarr.homelab.example/mcp`. If your identity provider has no dynamic registration, open the advanced settings and paste the client id and secret of the client that your operator registered for claude.ai.
+2. Connect. claude.ai sends you to the identity provider; sign in there.
+3. **The first time, Mnemarr refuses**: no account is linked to your sign-in yet. Ask an administrator (or do it yourself if you are one) to open **Activity** on the Accounts page: a line `mcp.oauth-unlinked` shows the *subject* of your sign-in. Then, on your account, press **Assistant sign-in**, paste the subject and **Link**. Connect again from claude.ai.
+4. The connector then acts as your account, with **your role** (the writing tools only if the operator turned them on); claude.ai asks you to allow each tool.
+
+What a token may do is exactly what its account may do through a key; an administrator who disables the account, or unlinks it, ends the access at the next call.
+
 ## Step 3. A new chat resumes where the last one stopped (the hook)
 
 Without this step Claude knows the memory when it looks. With it, every new chat **starts** with the **thread** of the project (where the last sessions stood, the last in detail and the earlier ones condensed) and the end of the latest conversation of that project. Say *let's resume* and it can answer without searching. The design is in [ADR 0038](../adr/0038-a-new-session-resumes-the-thread-of-the-last-one.md).

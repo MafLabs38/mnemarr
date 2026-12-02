@@ -16,8 +16,10 @@ import {
   type RoleItem,
   useAccounts,
   useDeleteAccount,
+  useLinkIdentity,
   useRoles,
   useSetPassword,
+  useUnlinkIdentity,
   useUpdateAccount,
 } from './accounts';
 import styles from './Accounts.module.css';
@@ -52,6 +54,57 @@ function PasswordForm({ account, onDone }: Readonly<{ account: AccountItem; onDo
   );
 }
 
+/** Links a person to who they are at the identity provider of the MCP endpoint, or says that they are and lets that go (ADR 0051). */
+function IdentityForm({ account, onDone }: Readonly<{ account: AccountItem; onDone: () => void }>) {
+  const [subject, setSubject] = useState('');
+  const link = useLinkIdentity(account.id);
+  const unlink = useUnlinkIdentity(account.id);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    link.mutate(subject, { onSuccess: onDone });
+  }
+
+  if (account.identity) {
+    return (
+      <div className={styles.inline}>
+        <p>{translate('IdentityLinked', { subject: account.identity.subject })}</p>
+        <Button
+          disabled={unlink.isPending}
+          onClick={() => unlink.mutate(undefined, { onSuccess: onDone })}
+          variant="danger"
+        >
+          {translate('Unlink')}
+        </Button>
+        <Button onClick={onDone} variant="quiet">
+          {translate('Cancel')}
+        </Button>
+        {unlink.error && <Alert>{unlink.error.message}</Alert>}
+      </div>
+    );
+  }
+
+  return (
+    <form className={styles.inline} onSubmit={submit}>
+      <p>{translate('IdentityHelp')}</p>
+      <TextField
+        autoComplete="off"
+        label={translate('IdentitySubject')}
+        onChange={(event) => setSubject(event.target.value)}
+        required
+        value={subject}
+      />
+      <Button disabled={link.isPending} type="submit">
+        {translate('Link')}
+      </Button>
+      <Button onClick={onDone} variant="quiet">
+        {translate('Cancel')}
+      </Button>
+      {link.error && <Alert>{link.error.message}</Alert>}
+    </form>
+  );
+}
+
 interface RowProps {
   account: AccountItem;
   roles: ReadonlyArray<RoleItem>;
@@ -62,6 +115,7 @@ interface RowProps {
 
 function AccountRow({ account, roles, isSelf, onResult }: Readonly<RowProps>) {
   const [editingPassword, setEditingPassword] = useState(false);
+  const [editingIdentity, setEditingIdentity] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const update = useUpdateAccount(account.id);
   const remove = useDeleteAccount(account.id);
@@ -104,6 +158,15 @@ function AccountRow({ account, roles, isSelf, onResult }: Readonly<RowProps>) {
                 {translate('SetPassword')}
               </Button>
             )}
+            {account.kind === 'User' && (
+              <Button
+                aria-label={translate('IdentityOf', { name: account.name })}
+                onClick={() => setEditingIdentity(true)}
+                variant="quiet"
+              >
+                {translate('AssistantSignIn')}
+              </Button>
+            )}
             {account.kind === 'Service' && (
               <Link aria-label={translate('KeysOf', { name: account.name })} to={`/accounts/${account.id}/keys`}>
                 {translate('Keys')}
@@ -132,6 +195,13 @@ function AccountRow({ account, roles, isSelf, onResult }: Readonly<RowProps>) {
         <tr>
           <td colSpan={5}>
             <PasswordForm account={account} onDone={() => setEditingPassword(false)} />
+          </td>
+        </tr>
+      )}
+      {editingIdentity && (
+        <tr>
+          <td colSpan={5}>
+            <IdentityForm account={account} onDone={() => setEditingIdentity(false)} />
           </td>
         </tr>
       )}

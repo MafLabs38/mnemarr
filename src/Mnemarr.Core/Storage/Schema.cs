@@ -344,6 +344,16 @@ public static class Schema
         // 26: each attempt keeps a fingerprint of the setup it was made with (provider, address, key file, model; never the key), so that the readiness probe
         // forgets a failure once the setup changes, and not because Mnemarr restarted. An attempt from before has none: it says nothing about the current setup.
         "ALTER TABLE transcription_log ADD COLUMN setup TEXT;",
+        // 27: who a person is at the identity provider of the MCP endpoint (ADR 0051): the account is linked to the issuer and the subject of the tokens; one account for one identity, and the link goes with the account.
+        """
+        CREATE TABLE account_identities (
+            account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+            issuer TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            linked_at TEXT NOT NULL,
+            UNIQUE (issuer, subject)
+        );
+        """,
     ];
 
     /// <summary>The version of the schema this code expects: the number of steps.</summary>

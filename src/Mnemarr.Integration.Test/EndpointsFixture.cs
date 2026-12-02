@@ -47,6 +47,8 @@ public sealed class EndpointsFixture
             "api/v1/accounts/{id:guid}",
             "api/v1/accounts/{id:guid}",
             "api/v1/accounts/{id:guid}",
+            "api/v1/accounts/{id:guid}/identity",
+            "api/v1/accounts/{id:guid}/identity",
             "api/v1/accounts/{id:guid}/password",
             "api/v1/audit",
             "api/v1/auth/login",
@@ -162,7 +164,8 @@ public sealed class EndpointsFixture
             .Order(StringComparer.Ordinal);
 
         // For any signed-in person: ending the session, who am I, changing one's own password, and what the fallback closes.
-        // The MCP endpoint is for whoever is signed in; what each tool needs is checked by the tool (and a tool that is not allowed is not even listed).
-        withoutPermission.Should().Equal("/api/{**path}", "/mcp/", "/openapi/{documentName}.json", "api/v1/auth/logout", "api/v1/auth/password", "api/v1/auth/session");
+        // The MCP endpoint is for whoever is signed in, by a session, a key or a token, under a policy of its own (it asks for no permission: what each tool needs is checked by the tool, and a tool that is not allowed is not
+        // even listed).
+        withoutPermission.Should().Equal("/api/{**path}", "/openapi/{documentName}.json", "api/v1/auth/logout", "api/v1/auth/password", "api/v1/auth/session");
     }
 }

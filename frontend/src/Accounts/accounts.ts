@@ -3,6 +3,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiSend } from 'Helpers/Api/apiGet';
 import { isApiPath, useApiQuery } from 'Helpers/Hooks/useApiQuery';
 
+/** Who a person is at the identity provider of the MCP endpoint (ADR 0051): the subject of the tokens an assistant of claude.ai presents. */
+export interface AccountIdentity {
+  issuer: string;
+  subject: string;
+  linkedAt: string;
+}
+
 export interface AccountItem {
   id: string;
   name: string;
@@ -10,6 +17,8 @@ export interface AccountItem {
   role: string;
   enabled: boolean;
   createdAt: string;
+  /** Null when no identity is linked to the account. */
+  identity?: AccountIdentity | null;
 }
 
 export interface RoleItem {
@@ -148,6 +157,24 @@ export function useRevokeApiKey(accountId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (keyId: string) => apiSend('DELETE', `/accounts/${accountId}/keys/${keyId}`),
+    onSuccess: () => client.invalidateQueries({ predicate: isAccountsQuery }),
+  });
+}
+
+/** An administrator links a person to the subject of the tokens of the identity provider of the MCP endpoint. */
+export function useLinkIdentity(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (subject: string) => apiSend('PUT', `/accounts/${id}/identity`, { subject }),
+    gcTime: 0,
+    onSuccess: () => client.invalidateQueries({ predicate: isAccountsQuery }),
+  });
+}
+
+export function useUnlinkIdentity(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiSend('DELETE', `/accounts/${id}/identity`),
     onSuccess: () => client.invalidateQueries({ predicate: isAccountsQuery }),
   });
 }
