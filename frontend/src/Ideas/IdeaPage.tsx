@@ -21,7 +21,11 @@ function noteLink(idea: Idea, path: string): string {
   return `/notes?source=${encodeURIComponent(idea.sourceId)}&path=${encodeURIComponent(path)}`;
 }
 
-function CardForm({ idea, themes }: Readonly<{ idea: Idea; themes: string[] }>) {
+function CardForm({
+  idea,
+  themes,
+  onSaved,
+}: Readonly<{ idea: Idea; themes: string[]; onSaved: (saved: boolean) => void }>) {
   const change = useChangeIdea(idea.slug);
   const [title, setTitle] = useState(idea.title);
   const [pitch, setPitch] = useState(idea.pitch);
@@ -33,18 +37,22 @@ function CardForm({ idea, themes }: Readonly<{ idea: Idea; themes: string[] }>) 
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    change.mutate({
-      version: idea.version,
-      title,
-      pitch,
-      theme,
-      next,
-      summary,
-      links: links
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean),
-    });
+    onSaved(false);
+    change.mutate(
+      {
+        version: idea.version,
+        title,
+        pitch,
+        theme,
+        next,
+        summary,
+        links: links
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean),
+      },
+      { onSuccess: () => onSaved(true) },
+    );
   }
 
   return (
@@ -92,7 +100,6 @@ function CardForm({ idea, themes }: Readonly<{ idea: Idea; themes: string[] }>) 
         <Button disabled={change.isPending || title.trim() === ''} type="submit">
           {translate('Save')}
         </Button>
-        {change.isSuccess && <span role="status">{translate('IdeaSaved')}</span>}
       </div>
     </form>
   );
@@ -125,6 +132,8 @@ export default function IdeaPage() {
   const { data: idea, isPending, error, refetch } = useIdea(slug);
   const { data: list } = useIdeas(true);
   const move = useChangeIdea(slug);
+  // Kept here, not in the form: the card is read again after a save and the form starts afresh with the new version.
+  const [saved, setSaved] = useState(false);
 
   let body;
   if (isPending) {
@@ -160,9 +169,10 @@ export default function IdeaPage() {
               ))}
           </div>
         )}
+        {saved && <p role="status">{translate('IdeaSaved')}</p>}
         <Card title={translate('IdeaCard')}>
           {idea.canWrite ? (
-            <CardForm idea={idea} key={idea.version} themes={list?.themes ?? []} />
+            <CardForm idea={idea} key={idea.version} onSaved={setSaved} themes={list?.themes ?? []} />
           ) : (
             <div>
               <p>{idea.summary}</p>

@@ -241,6 +241,24 @@ describe('IdeaPage', () => {
     });
   });
 
+  it('says that the card was saved even though the card is read again with a new version', async () => {
+    let version = 'v1';
+    server((method, path) => {
+      if (method === 'PATCH') {
+        version = 'v2';
+        return { body: { ...detail, version } };
+      }
+      return method === 'GET' && path === '/ideas/avalanche' ? { body: { ...detail, version } } : undefined;
+    });
+    page();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Avalanche simulator'));
+    expect(screen.getByRole('status')).toHaveTextContent('Saved.');
+  });
+
   it('moves an idea to another status with one button and offers every status but its own', async () => {
     const fetchMock = server();
     page();
