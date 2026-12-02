@@ -84,6 +84,7 @@ public sealed class ConfigurationYamlFixture
     [InlineData("memory: [unterminated\n", "line")]
     [InlineData("knowledge:\n", "'knowledge' has no value")]
     [InlineData("memory: ~\napplicationDocs: []\n", "'memory' has no value")]
+    [InlineData("ideas:\n", "'ideas' has no value")]
     public void should_refuse_what_it_does_not_know_with_the_line_instead_of_ignoring_it(string text, string mentioned)
     {
         var parse = () => ConfigurationYaml.Parse(text);
@@ -127,6 +128,7 @@ public sealed class ConfigurationYamlFixture
             new Source(Guid.NewGuid(), "work", SourceKind.Knowledge, SourceMode.ReadOnly, "/vaults/work", at),
             new Source(Guid.NewGuid(), "memory", SourceKind.Memory, SourceMode.ReadWrite, "/vaults/memory", at, Managed: true),
             new Source(Guid.NewGuid(), "courses", SourceKind.Knowledge, SourceMode.ReadWrite, "/vaults/courses", at),
+            new Source(Guid.NewGuid(), "ideas", SourceKind.Ideas, SourceMode.ReadWrite, "/vaults/ideas", at),
         };
 
         var text = ConfigurationYaml.Export(sources);
@@ -136,6 +138,7 @@ public sealed class ConfigurationYamlFixture
         back.Memory.Should().BeEquivalentTo(new SourceEntry { Name = "memory", Path = "/vaults/memory", Mode = "ReadWrite" });
         back.Knowledge!.Select(e => e.Name).Should().Equal("courses", "work");
         back.ApplicationDocs.Should().BeEmpty();
+        back.Ideas.Should().ContainSingle().Which.Should().BeEquivalentTo(new SourceEntry { Name = "ideas", Path = "/vaults/ideas", Mode = "ReadWrite" });
     }
 
     [Fact]

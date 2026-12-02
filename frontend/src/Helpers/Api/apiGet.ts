@@ -64,8 +64,12 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
   return (await response.json()) as T;
 }
 
-/** A write to the API (POST, PUT or DELETE), with a JSON body when there is one. A 204 answers with nothing. */
-export async function apiSend<T = void>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+/** A write to the API (POST, PUT, PATCH or DELETE), with a JSON body when there is one. A 204 answers with nothing. */
+export async function apiSend<T = void>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
   const headers: Record<string, string> = { [REQUEST_HEADER]: '1' };
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
