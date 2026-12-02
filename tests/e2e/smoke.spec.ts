@@ -845,6 +845,83 @@ test.describe('smoke @smoke', () => {
     await api.dispose();
   });
 
+  test('a person keeps an idea: adds it, changes its card, moves it through its life, reads its file, and an assistant adds one that shows on the page', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const title = unique('Idea');
+    const api = await signedInRequest(playwright, baseURL ?? '');
+    await signIn(page, '/');
+
+    // The Incubator is in the menu; a new idea is made from its title.
+    await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Incubator' }).click();
+    await page.getByRole('button', { name: 'New idea' }).click();
+    await page.getByRole('textbox', { name: 'Title' }).fill(title);
+    await page.getByRole('combobox', { name: 'Theme' }).fill('Journeys');
+    await page.getByRole('button', { name: 'New idea' }).last().click();
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+
+    // Its card: a pitch and a summary, saved, with the confirmation that stays.
+    await page.getByRole('textbox', { name: 'Pitch' }).fill('Said in one sentence.');
+    await page.getByRole('textbox', { name: /^Summary/ }).fill('A few lines about it.');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('status')).toHaveText('Saved.');
+
+    // Its life: a status moves it on, and the history says so.
+    await page.getByRole('button', { name: 'Move to Exploring' }).click();
+    await expect(page.getByText(/idea → exploring/)).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // A file of its folder opens in the notes reader.
+    const slug = page.url().split('/').pop() ?? '';
+    const written = await api.put(`/api/v1/ideas/${slug}/files/spec.md`, {
+      data: { content: '# The spec\n\nWhat it will do.\n' },
+    });
+    expect(written.status()).toBe(200);
+    await page.reload();
+    await page.getByRole('link', { name: 'spec.md' }).click();
+    await expect(page.getByRole('heading', { name: 'The spec' })).toBeVisible();
+
+    // The list shows it with its theme, and its summary is one press away.
+    await page.goto('/incubator');
+    const line = page.getByRole('listitem').filter({ hasText: title });
+    await expect(line.getByText('Exploring')).toBeVisible();
+    await line.getByRole('button', { name: `Summary of ${title}` }).click();
+    await expect(line.getByText('A few lines about it.')).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // An assistant adds one through the tools, with a key: it shows on the page.
+    const account = await api.post('/api/v1/accounts', {
+      data: { name: unique('ideas-bot'), kind: 'Service', role: 'Assistant' },
+    });
+    const key = await api.post(`/api/v1/accounts/${(await account.json()).id}/keys`, { data: { name: 'ideas' } });
+    const secret = (await key.json()).secret as string;
+    const assistantTitle = unique('From an assistant');
+    const call = await api.post('/mcp', {
+      headers: { 'X-Api-Key': secret, Accept: 'application/json, text/event-stream' },
+      data: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'create_idea', arguments: { title: assistantTitle, theme: 'Journeys' } },
+      },
+    });
+    expect(call.status()).toBe(200);
+    await page.goto('/incubator');
+    await expect(page.getByRole('link', { name: assistantTitle })).toBeVisible();
+
+    // Clean up what the test made: the ideas, as a person would.
+    for (const idea of [
+      slug,
+      (await (await api.get('/api/v1/ideas')).json()).ideas.find((i: { title: string }) => i.title === assistantTitle)
+        .slug as string,
+    ]) {
+      expect((await api.delete(`/api/v1/ideas/${idea}`)).status()).toBe(204);
+    }
+    await api.dispose();
+  });
+
   test('a person reads the notes: the tree, a rendered note, a wikilink to another source, and the backlinks', async ({
     page,
   }) => {

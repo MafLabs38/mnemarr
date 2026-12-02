@@ -49,6 +49,28 @@ public sealed class ConfigurationApplierFixture : IDisposable
     };
 
     [Fact]
+    public void should_declare_the_ideas_vault_open_for_writing_and_remove_it_when_the_section_is_emptied()
+    {
+        var created = _subject.Apply(new ConfigurationDocument { Ideas = [new SourceEntry { Name = "ideas", Path = Folder("ideas") }] }, "ci");
+        var again = _subject.Apply(new ConfigurationDocument { Ideas = [new SourceEntry { Name = "ideas", Path = Folder("ideas") }] }, "ci");
+        var emptied = _subject.Apply(new ConfigurationDocument { Ideas = [] }, "ci");
+
+        created.Items.Should().ContainSingle().Which.Should().Match<PlanItem>(item => item.Action == PlanAction.Create && item.Kind == SourceKind.Ideas && item.Mode == SourceMode.ReadWrite);
+        again.Items.Should().ContainSingle().Which.Action.Should().Be(PlanAction.Keep);
+        emptied.Items.Should().ContainSingle().Which.Action.Should().Be(PlanAction.Remove);
+        _store.List().Should().NotContain(source => source.Kind == SourceKind.Ideas);
+    }
+
+    [Fact]
+    public void should_refuse_a_document_with_two_ideas_vaults_before_changing_anything()
+    {
+        var plan = _subject.Apply(new ConfigurationDocument { Ideas = [new SourceEntry { Name = "a", Path = Folder("a") }, new SourceEntry { Name = "b", Path = Folder("b") }] }, "ci");
+
+        plan.Errors.Should().ContainSingle().Which.Should().Contain("at most one ideas vault");
+        _store.List().Should().BeEmpty();
+    }
+
+    [Fact]
     public void should_declare_a_source_that_is_a_git_checkout_and_keep_it_when_the_same_document_is_applied_again()
     {
         var applier = GitApplier();

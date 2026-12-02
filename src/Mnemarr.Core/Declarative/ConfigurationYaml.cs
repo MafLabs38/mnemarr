@@ -51,7 +51,7 @@ public static class ConfigurationYaml
     private static void RefuseSectionWithoutValue(string text)
     {
         var raw = Reader.Deserialize<Dictionary<string, object?>?>(text);
-        foreach (var section in new[] { "memory", "knowledge", "applicationDocs" })
+        foreach (var section in new[] { "memory", "knowledge", "applicationDocs", "ideas" })
         {
             if (raw is not null && raw.TryGetValue(section, out var value) && value is null)
             {
@@ -70,6 +70,7 @@ public static class ConfigurationYaml
             Memory = memory is null ? null : Entry(memory),
             Knowledge = [.. all.Where(source => source.Kind == SourceKind.Knowledge).Select(Entry)],
             ApplicationDocs = [.. all.Where(source => source.Kind == SourceKind.ApplicationDocs).Select(Entry)],
+            Ideas = [.. all.Where(source => source.Kind == SourceKind.Ideas).Select(Entry)],
         };
         return Writer.Serialize(document);
     }

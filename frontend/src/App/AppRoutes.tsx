@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import AccountKeys from 'Accounts/AccountKeys';
 import Accounts from 'Accounts/Accounts';
 import MyAccount from 'Accounts/MyAccount';
+import IdeaPage from 'Ideas/IdeaPage';
+import Incubator from 'Ideas/Incubator';
 import LinkMachine from 'Machines/LinkMachine';
 import Machines from 'Machines/Machines';
 import Notes from 'Notes/Notes';
@@ -35,6 +37,22 @@ export default function AppRoutes() {
           </RequirePermission>
         }
         path="/notes"
+      />
+      <Route
+        element={
+          <RequirePermission permission={permissions.notesRead}>
+            <Incubator />
+          </RequirePermission>
+        }
+        path="/incubator"
+      />
+      <Route
+        element={
+          <RequirePermission permission={permissions.notesRead}>
+            <IdeaPage />
+          </RequirePermission>
+        }
+        path="/incubator/:slug"
       />
       <Route
         element={

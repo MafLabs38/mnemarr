@@ -3,7 +3,7 @@ namespace Mnemarr.Core.Sources;
 /// <summary>
 /// What a kind of source is for, and how many there can be: the business rule behind the kind (D-05, D-14, D-35). A kind with a minimum
 /// is part of the fixed base: it is there, to be filled, and cannot be removed. A kind with a maximum of one cannot be declared twice.
-/// The mode of a source is its write switch (D-35), and it is off by default for every kind: an operator turns it on, source by source.
+/// The mode of a source is its write switch (D-35), and it is off by default for every kind but one: the ideas vault is open for writing by default (D-72), and an operator may still set it to ReadOnly; for every other kind an operator turns it on, source by source.
 /// </summary>
 public sealed record SourceKindRule(SourceKind Kind, int Min, int? Max, SourceMode DefaultMode, bool NotesWritable = true, bool Declarable = true)
 {
@@ -23,6 +23,8 @@ public static class SourceKinds
         new(SourceKind.ApplicationDocs, Min: 0, Max: null, SourceMode.ReadOnly, NotesWritable: false),
         // The conversations are written by Mnemarr from what the collectors send: the source is created by Mnemarr, and nobody edits a conversation by hand.
         new(SourceKind.Conversations, Min: 0, Max: 1, SourceMode.ReadOnly, NotesWritable: false, Declarable: false),
+        // The ideas vault is where people and the chat keep ideas: at most one, and open for writing from the start (ADR 0052). The consolidation never writes in it.
+        new(SourceKind.Ideas, Min: 0, Max: 1, SourceMode.ReadWrite),
     ];
 
     public static SourceKindRule Of(SourceKind kind) => All.Single(rule => rule.Kind == kind);

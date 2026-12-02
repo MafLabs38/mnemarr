@@ -29,3 +29,9 @@ applicationDocs:
   - name: portarr
     path: /vaults/portarr
     mode: ReadOnly
+
+# The ideas vault (ADR 0052): at most one. An idea is a folder with a card; the vault is open for writing, and a Git checkout is recommended
+# (every change an assistant makes can then be taken back).
+ideas:
+  - name: ideas
+    path: /vaults/ideas
