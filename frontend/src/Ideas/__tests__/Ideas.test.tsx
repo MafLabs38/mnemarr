@@ -77,6 +77,7 @@ describe('Incubator', () => {
     expect(headings).toEqual(['Simulation1', 'No theme1']);
     expect(screen.getByText('In progress')).toBeInTheDocument();
     expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(screen.getAllByText('Simulation')).toHaveLength(1);
   });
 
   it('shows the summary of an idea when its button is pressed, and hides it when it is pressed again', async () => {
@@ -100,6 +101,7 @@ describe('Incubator', () => {
 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
     expect(headings).toEqual(['🛠️In progress1', '⏸️Paused1']);
+    expect(screen.getByText('Simulation')).toBeInTheDocument();
   });
 
   it('asks for the closed ideas only when the box is ticked', async () => {

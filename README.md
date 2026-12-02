@@ -13,6 +13,7 @@ Mnemarr stores what assistants and people learn, and finds it again by meaning (
 | Guide | Content |
 |---|---|
 | [Connect Claude to Mnemarr](docs/user/connect-claude.md) | On a computer where you use Claude Code: send its conversations, let Claude search the memory (MCP), and let a new chat resume where the last one stopped (hook) |
+| [Keep your ideas in the incubator](docs/user/incubator.md) | An ideas vault, one folder per idea with a card and a life cycle, one page to see them all, and tools for your assistants |
 | [docs/collector.md](docs/collector.md) | The collector: joining a machine, the Windows installer, updates, what it reads |
 | [docs/chat.md](docs/chat.md) | The chat panel of the interface |
 

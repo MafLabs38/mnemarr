@@ -43,7 +43,8 @@ export function updatedWords(day: string, now = new Date()): string {
   }
 }
 
-function IdeaLine({ idea }: Readonly<{ idea: IdeaSummary }>) {
+/** `showTheme` is false when the ideas are grouped by theme: the heading already says it. */
+function IdeaLine({ idea, showTheme }: Readonly<{ idea: IdeaSummary; showTheme: boolean }>) {
   const [open, setOpen] = useState(false);
   const summaryId = useId();
   return (
@@ -53,7 +54,7 @@ function IdeaLine({ idea }: Readonly<{ idea: IdeaSummary }>) {
           {idea.title}
         </Link>
         <StatusBadge status={idea.status} />
-        {idea.theme && <span className={styles.theme}>{idea.theme}</span>}
+        {showTheme && idea.theme && <span className={styles.theme}>{idea.theme}</span>}
         <span className={styles.when}>{translate('IdeaUpdated', { when: updatedWords(idea.updated) })}</span>
         <button
           aria-controls={summaryId}
@@ -181,7 +182,7 @@ function IdeaGroups({ data, state }: Readonly<{ data: IdeaList; state: ToolbarSt
           </h2>
           <ul className={styles.lines}>
             {group.ideas.map((idea) => (
-              <IdeaLine idea={idea} key={idea.slug} />
+              <IdeaLine idea={idea} key={idea.slug} showTheme={by === 'status'} />
             ))}
           </ul>
         </section>
