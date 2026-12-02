@@ -12,6 +12,9 @@ public sealed class ConfigurationDocument
     public List<SourceEntry>? Knowledge { get; set; }
 
     public List<SourceEntry>? ApplicationDocs { get; set; }
+
+    /// <summary>The ideas vault (ADR 0052): a list for the shape's sake, with at most one entry.</summary>
+    public List<SourceEntry>? Ideas { get; set; }
 }
 
 /// <summary>A source as the document says it. The name of the memory vault is optional (it is called <c>memory</c>); the mode is the default of its kind when it is not given.</summary>

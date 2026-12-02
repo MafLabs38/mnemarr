@@ -60,7 +60,7 @@ public sealed class SourcesController : ControllerBase
     {
         if (!Enum.TryParse<SourceKind>(request.Kind, ignoreCase: false, out var kind) || !Enum.IsDefined(kind))
         {
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "The kind of a source is Knowledge, Memory or ApplicationDocs.");
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "The kind of a source is Knowledge, Memory, ApplicationDocs or Ideas.");
         }
 
         if (!Enum.TryParse<SourceMode>(request.Mode, ignoreCase: false, out var mode) || !Enum.IsDefined(mode))

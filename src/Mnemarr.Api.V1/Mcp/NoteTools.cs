@@ -243,3 +243,11 @@ internal static class McpSources
         return found?.Id ?? throw new RejectedException(Problem.NotFound, "There is no such source: list_sources says which there are.");
     }
 }
+
+/// <summary>The shared refusal handling of the tools: a refusal of the services is an answer the assistant can read.</summary>
+internal static class McpTools
+{
+    internal static T Reject<T>(Func<T> action) => NoteTools.Reject(action);
+
+    internal static Task<T> RejectAsync<T>(Func<Task<T>> action) => NoteTools.RejectAsync(action);
+}
