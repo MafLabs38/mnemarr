@@ -169,7 +169,7 @@ export default function IdeaPage() {
               ))}
           </div>
         )}
-        {saved && <p role="status">{translate('IdeaSaved')}</p>}
+        {saved && <output>{translate('IdeaSaved')}</output>}
         <Card title={translate('IdeaCard')}>
           {idea.canWrite ? (
             <CardForm idea={idea} key={idea.version} onSaved={setSaved} themes={list?.themes ?? []} />
@@ -218,7 +218,12 @@ export default function IdeaPage() {
           {error && (
             <>
               {' '}
-              <Button onClick={() => void refetch()} variant="quiet">
+              <Button
+                onClick={() => {
+                  refetch().catch(() => undefined);
+                }}
+                variant="quiet"
+              >
                 {translate('IdeaReload')}
               </Button>
             </>
