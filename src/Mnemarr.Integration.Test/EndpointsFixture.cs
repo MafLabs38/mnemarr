@@ -22,6 +22,14 @@ public sealed class EndpointsFixture
     /// permission it needs is declared on it, and one that declares nothing needs a sign-in (the fallback policy).
     /// </summary>
     [Fact]
+    public void should_cap_the_body_of_an_mcp_call_at_what_the_hand_written_server_took()
+    {
+        var mcp = Endpoints().Single(endpoint => endpoint.RoutePattern.RawText == "/mcp/");
+
+        mcp.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IRequestSizeLimitMetadata>()!.MaxRequestBodySize.Should().Be(4 * 1024 * 1024, "the text of a note written through a tool has no other bound");
+    }
+
+    [Fact]
     public void should_expose_exactly_these_routes_and_nothing_else_by_accident()
     {
         // Controller routes are registered without the leading slash, the minimal ones with it.

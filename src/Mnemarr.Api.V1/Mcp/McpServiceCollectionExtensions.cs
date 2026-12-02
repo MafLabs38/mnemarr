@@ -21,10 +21,16 @@ public static class McpServiceCollectionExtensions
     /// <summary>Where the MCP endpoint is mapped.</summary>
     public const string Path = "/mcp";
 
+    /// <summary>The most a request to the endpoint may carry: what the hand-written controller allowed, and the only bound on the text of a note written through a tool.</summary>
+    public const int MaxRequestBytes = 4 * 1024 * 1024;
+
     public const string Instructions =
         "Mnemarr is long-term memory made of Markdown notes. Start with list_sources, then search or read; write only where a source says it is writable. The sources have a kind: Memory holds consolidated notes (what was decided and learned, per application, short, with the conversations they came from), Conversations holds what assistants said (the raw record, long; read it in windows with read_note offset, tail or around), Knowledge holds the operator's own notes. To learn what was decided or where a project stands, search the Memory source first (search with that source), then go down to the Conversations for a detail or to check a note. Mnemarr remembers the reasons and the history; it does not describe the infrastructure as it is today. For the current machines, addresses, versions and deployments, ask Portarr (its MCP server) when it is available, and treat any address or list of machines found in a note as possibly out of date.";
 
-    /// <summary>The tool types of the server: every tool is declared with its access (<see cref="McpAccessAttribute"/>).</summary>
+    /// <summary>
+    /// The tool types of the server: every tool is declared with its access (<see cref="McpAccessAttribute"/>). They are registered here, one by one (<c>ToolsSetup</c>), and not found by the library's own discovery, so that
+    /// each is built with the options that give its answers their shape; the <c>[McpServerToolType]</c> on a type only says what it is.
+    /// </summary>
     public static readonly Type[] ToolTypes = [typeof(NoteTools), typeof(SourceTools), typeof(CollectorTools)];
 
     /// <summary>Every tool carries every field of its answer, null or not, as the first version did.</summary>
@@ -51,7 +57,8 @@ public static class McpServiceCollectionExtensions
     }
 
     /// <summary>Maps the endpoint: it takes a key or a session like the REST API, and what each tool may do is decided per tool (<see cref="McpAccess"/>).</summary>
-    public static IEndpointConventionBuilder MapMnemarrMcp(this IEndpointRouteBuilder app) => app.MapMcp(Path).RequireAuthorization();
+    public static IEndpointConventionBuilder MapMnemarrMcp(this IEndpointRouteBuilder app) =>
+        app.MapMcp(Path).RequireAuthorization().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxRequestBytes));
 
     internal static McpServerToolCreateOptions ToolOptions(IServiceProvider services) => new() { Services = services, SerializerOptions = ResponseJson };
 

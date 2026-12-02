@@ -89,17 +89,24 @@ export class McpClient {
 
 type Answer = { result?: unknown; error?: { message?: string } } | undefined;
 
-/** The JSON-RPC answer of a response: its body when it is JSON, the data of its first event when it is an event stream. */
+/**
+ * The JSON-RPC answer of a response: its body when it is JSON; when it is an event stream, the first event that holds a `result` or an `error`, since a server may send notifications (progress, log) before the answer.
+ */
 async function answerOf(response: Response): Promise<Answer> {
   const text = await response.text().catch(() => '');
   const stream = (response.headers.get('Content-Type') ?? '').includes('text/event-stream');
-  const json = stream
-    ? text
-        .split('\n')
-        .filter((line) => line.startsWith('data:'))
-        .map((line) => line.slice('data:'.length).trim())
-        .find((data) => data.length > 0)
-    : text;
+  if (!stream) {
+    return parse(text);
+  }
+  const messages = text
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => parse(line.slice('data:'.length).trim()))
+    .filter((message): message is NonNullable<Answer> => message !== undefined);
+  return messages.find((message) => 'result' in message || 'error' in message);
+}
+
+function parse(json: string): Answer {
   try {
     return json ? (JSON.parse(json) as Answer) : undefined;
   } catch {
