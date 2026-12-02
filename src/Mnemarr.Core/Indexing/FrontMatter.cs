@@ -8,6 +8,20 @@ internal static class FrontMatter
 {
     private const int MaxLines = 100;
 
+    /// <summary>The <c>title</c> the front matter declares (the card of an idea has one and no heading), or null. Read by hand, in one pass, like the rest of the block.</summary>
+    internal static string? TitleOf(string text)
+    {
+        var length = Split(text).Length;
+        if (length == 0)
+        {
+            return null;
+        }
+
+        var line = text[..length].ReplaceLineEndings("\n").Split('\n').FirstOrDefault(l => l.StartsWith("title:", StringComparison.Ordinal));
+        var value = line?["title:".Length..].Trim().Trim('"', '\'');
+        return value is { Length: > 0 and <= 200 } ? value : null;
+    }
+
     /// <summary>The length of the front matter block (including its fences and the line break after) and the tags it declares.</summary>
     internal static (int Length, List<string> Tags) Split(string text)
     {

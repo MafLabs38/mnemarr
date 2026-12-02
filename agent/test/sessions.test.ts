@@ -83,6 +83,30 @@ test('rejecting answers deny; reads are allowed and other tools denied without a
   assert.equal(events.filter((event) => event.type === 'permission').length, 1);
 });
 
+test('the tools that change an idea run with no card; removing one still waits for the person', async () => {
+  const { manager, process, id, events } = await started();
+  const input = { slug: 'avalanche' };
+  for (const [requestId, tool] of [
+    ['c', 'create_idea'],
+    ['u', 'update_idea'],
+    ['f', 'write_idea_file'],
+    ['d', 'delete_idea'],
+    ['x', 'delete_idea_file'],
+  ] as const) {
+    process.options.onEvent({ type: 'permission-request', requestId, toolName: `mcp__mnemarr__${tool}`, input });
+  }
+
+  const allowed = Object.fromEntries(process.answers.map((answer) => [answer.requestId, answer.decision.allow]));
+  assert.deepEqual(allowed, { c: true, u: true, f: true }, 'the three that change an idea were answered at once');
+  assert.deepEqual(
+    events.filter((event) => event.type === 'permission').map((event) => (event as { requestId: string }).requestId),
+    ['d', 'x'],
+    'removing an idea or a file of it waits for the person',
+  );
+  manager.answer(id, 'd', false);
+  manager.answer(id, 'x', false);
+});
+
 test('cancel refuses pending writes and interrupts the CLI', async () => {
   const { manager, process, id, events } = await started();
   process.options.onEvent({

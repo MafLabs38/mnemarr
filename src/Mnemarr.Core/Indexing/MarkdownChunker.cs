@@ -14,7 +14,7 @@ public static class MarkdownChunker
     /// The version of the cut. A note that was cut by another version is cut again at the next pass even if its content did not change, so
     /// that a change to the chunker (its size, how it reads a heading) reaches the notes that are already indexed. Raise it with the change.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     private const int MaxHeadingLevel = 6;
 
@@ -47,7 +47,7 @@ public static class MarkdownChunker
         return chunks;
     }
 
-    /// <summary>The title of a note: its first level-one heading, or the name of its file.</summary>
+    /// <summary>The title of a note: its first level-one heading, else the title its front matter declares, else the name of its file.</summary>
     public static string Title(string markdown, string fileName)
     {
         var inFence = false;
@@ -64,7 +64,7 @@ public static class MarkdownChunker
             }
         }
 
-        return Path.GetFileNameWithoutExtension(fileName);
+        return FrontMatter.TitleOf(markdown) ?? Path.GetFileNameWithoutExtension(fileName);
     }
 
     /// <summary>

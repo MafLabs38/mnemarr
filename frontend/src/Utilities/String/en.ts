@@ -562,7 +562,7 @@ const en = {
   ChatHistory: 'Past conversations',
   ResizeChat: 'Resize the chat',
   ChatScope:
-    'Ask about your notes, or ask me to add to them and to look after your sources. Every change waits for your approval.',
+    'Ask about your notes, or ask me to add to them and to look after your sources. Every change waits for your approval, except your ideas, which I keep for you as you tell them.',
   ChatScopeReadOnly:
     'Ask about your notes. The tools that change them are off on this Mnemarr, so the chat only reads.',
   ChatReadOnlyHint:

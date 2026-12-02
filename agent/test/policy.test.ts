@@ -28,6 +28,18 @@ test('reads are told by their names; every other Mnemarr tool waits for the pers
   }
 });
 
+test('the tools that change an idea run without a card, and the ones that remove something still wait for the person', () => {
+  for (const tool of ['create_idea', 'update_idea', 'write_idea_file']) {
+    assert.equal(classify(`mcp__mnemarr__${tool}`), 'idea', tool);
+  }
+  for (const tool of ['delete_idea', 'delete_idea_file']) {
+    assert.equal(classify(`mcp__mnemarr__${tool}`), 'write', tool);
+  }
+  for (const tool of ['list_ideas', 'get_idea']) {
+    assert.equal(classify(`mcp__mnemarr__${tool}`), 'read', tool);
+  }
+});
+
 test('anything that is not a tool of Mnemarr is forbidden, whatever its name looks like', () => {
   for (const tool of [
     'Bash',

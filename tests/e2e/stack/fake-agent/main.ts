@@ -76,7 +76,27 @@ class ScriptedProcess implements AgentProcess {
     return result;
   }
 
+  /** "idea: <title>": the model looks at the incubator, then keeps the idea (the runner lets these tools run with no card). */
+  private async ideaTurn(title: string): Promise<void> {
+    try {
+      const listed = await this.tool('call-1', 'list_ideas', {});
+      const created = listed && (await this.tool('call-2', 'create_idea', { title, summary: 'Said to the chat.' }));
+      this.emit({
+        type: 'text',
+        text: created && !created.isError ? `Done: I put it in the incubator, ${title}.` : 'I did not change anything.',
+      });
+      this.end(false);
+    } catch (error) {
+      this.emit({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+      this.end(true);
+    }
+  }
+
   private async turn(text: string): Promise<void> {
+    const idea = /^idea: (.+)$/i.exec(text)?.[1];
+    if (idea) {
+      return this.ideaTurn(idea);
+    }
     try {
       const sources = await this.tool('call-1', 'list_sources', {});
       const wanted = /\bto (\S+)/.exec(text)?.[1];

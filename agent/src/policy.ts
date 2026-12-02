@@ -4,19 +4,28 @@
 /** The MCP server's name in the CLI's configuration: its tools are `mcp__mnemarr__<tool>`. */
 export const serverName = 'mnemarr';
 
-export type ToolClass = 'read' | 'write' | 'forbidden';
+export type ToolClass = 'read' | 'write' | 'idea' | 'forbidden';
 
 const toolPattern = /^mcp__mnemarr__([a-z][a-z_]{0,63})$/;
 const readPrefixes = ['get_', 'list_', 'find_', 'read_'];
 /** `search` is a read tool whose name has no prefix. */
 const readNames = new Set(['search']);
 
+/**
+ * The tools of the incubator that change an idea without asking (ADR 0052): "put this idea in the incubator" and "write it up properly" happen in one go, and an idea grows from every evening spent talking about it.
+ * The panel still shows each call as a line of the conversation. Removing an idea or one of its files is not in this list: it waits for the person, like every other tool that changes something.
+ */
+export const ideaTools = ['create_idea', 'update_idea', 'write_idea_file'];
+
 export function classify(toolName: string): ToolClass {
   const match = toolPattern.exec(toolName);
   if (!match) {
     return 'forbidden';
   }
-  return readNames.has(match[1]) || readPrefixes.some((prefix) => match[1].startsWith(prefix)) ? 'read' : 'write';
+  if (readNames.has(match[1]) || readPrefixes.some((prefix) => match[1].startsWith(prefix))) {
+    return 'read';
+  }
+  return ideaTools.includes(match[1]) ? 'idea' : 'write';
 }
 
 /** `mcp__mnemarr__create_note` → `create_note`, for people. */

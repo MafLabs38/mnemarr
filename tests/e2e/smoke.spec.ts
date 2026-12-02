@@ -397,6 +397,40 @@ test.describe('smoke @smoke', () => {
     expect(audit.some((entry) => /^admin \(via chat:[0-9a-f-]{36}\)$/.test(entry.actor))).toBe(true);
   });
 
+  test('a person tells the chat an idea: it is kept with no card to approve, shows on the Incubator page, and a removal would still wait', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.setTimeout(90_000);
+    const title = unique('Said to the chat');
+    const api = await signedInRequest(playwright, baseURL ?? '');
+    await signIn(page, '/incubator');
+
+    await page.getByRole('button', { name: 'Chat' }).click();
+    const panel = page.getByRole('complementary', { name: 'Chat' });
+    await panel.getByLabel('Your message').fill(`idea: ${title}`);
+    await panel.getByRole('button', { name: 'Send' }).click();
+
+    // No card: the idea was written at once, and the model says so.
+    await expect(panel.getByText(`Done: I put it in the incubator, ${title}.`)).toBeVisible();
+    await expect(panel.getByRole('region', { name: 'Apply this change?' })).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // It is on the page, as an idea like any other.
+    await page.reload();
+    await expect(page.getByRole('link', { name: title })).toBeVisible();
+    const ideas = (await (await api.get('/api/v1/ideas')).json()) as {
+      ideas: { title: string; slug: string; summary: string }[];
+    };
+    const kept = ideas.ideas.find((idea) => idea.title === title);
+    expect(kept?.summary).toBe('Said to the chat.');
+
+    // Clean up what the test made.
+    expect((await api.delete(`/api/v1/ideas/${kept?.slug}`)).status()).toBe(204);
+    await api.dispose();
+  });
+
   test('an operator declares a Git source, is told when the host is not allowed, and sees why a sync failed', async ({
     page,
   }) => {
@@ -539,17 +573,23 @@ test.describe('smoke @smoke', () => {
       extraHTTPHeaders: { 'X-Api-Key': (await key.json()).secret, Accept: 'application/json, text/event-stream' },
     });
 
-    const refused = await assistant.post('/mcp', {
-      data: {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name: 'search', arguments: { query: 'x'.repeat(5 * 1024 * 1024) } },
-      },
-    });
+    // The server refuses on the size it is told, before it reads the body, and closes the connection: the client either reads the 413 or is cut off while it is still sending (EPIPE, ECONNRESET). Both are the server refusing.
+    const refused = await assistant
+      .post('/mcp', {
+        data: {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'search', arguments: { query: 'x'.repeat(5 * 1024 * 1024) } },
+        },
+      })
+      .then(
+        (response) => response.status(),
+        (error: Error) => (/EPIPE|ECONNRESET|socket hang up/.test(error.message) ? 413 : Promise.reject(error)),
+      );
 
     // The only bound on the text that a tool may be given (a note is written whole): the real server enforces it, the test server of the integration tests cannot.
-    expect(refused.status()).toBe(413);
+    expect(refused).toBe(413);
   });
 
   test('an assistant asks for a machine over MCP, a person approves the request, and the code then works', async ({

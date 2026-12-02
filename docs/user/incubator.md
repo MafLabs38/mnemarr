@@ -38,6 +38,10 @@ The summary: the text before the first heading. The list shows its first 400 cha
 - Open an idea to change its card, move it to another status with one button, read its history and its files, or delete it (which removes the folder; to keep an idea, move it to *done* or *dropped* instead).
 - If someone else changed the card while you were editing it, the page says so instead of overwriting it.
 
+## By voice, in the chat
+
+The chat of Mnemarr keeps your ideas for you. Open it (on a phone too, with the microphone: [dictation](../chat.md)), and say *put this idea in the incubator: …* or just talk about an idea you already have: the chat looks for it, creates it or completes it, and tells you in one line what it wrote. **It does not ask for your approval for that** (an idea can be taken back: a Git vault keeps every version, a plain folder keeps what is removed in a hidden trash). Removing an idea, or one of its files, still waits for you. Say "leave it" when you are only mentioning an idea and do not want it recorded.
+
 ## From an assistant
 
 Where the MCP tools are connected ([Connect Claude](connect-claude.md)), an assistant reads ideas with `list_ideas` and `get_idea`, and, when your Mnemarr allows writing tools, creates and changes them with `create_idea`, `update_idea`, `write_idea_file`, `delete_idea_file` and `delete_idea`. Say "put this idea in the incubator: …" and it appears on the page. The consolidation never writes in the ideas vault.

@@ -411,7 +411,7 @@ export class SessionManager {
     }
   }
 
-  /** Reads run, writes wait for the operator, anything else is refused without asking. */
+  /** Reads and the tools that change an idea run, other writes wait for the operator, anything else is refused without asking. */
   private decide(
     id: string,
     active: Active | undefined,
@@ -432,6 +432,7 @@ export class SessionManager {
     }
     switch (classify(request.toolName)) {
       case 'read':
+      case 'idea':
         active.process.answer(request.requestId, { allow: true, input: request.input });
         return;
       case 'write':

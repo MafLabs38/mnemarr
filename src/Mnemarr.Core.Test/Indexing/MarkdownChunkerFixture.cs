@@ -121,7 +121,13 @@ public sealed class MarkdownChunkerFixture
     [InlineData("intro\n# The Title\n## Part", "The Title")]
     [InlineData("```\n# not a title\n```\nno heading", "note")]
     [InlineData("## only level two", "note")]
-    public void should_title_a_note_with_its_first_level_one_heading_or_its_file_name(string markdown, string expected)
+    [InlineData("---\ntitle: The card\n---\nA summary", "The card")]
+    [InlineData("---\ntitle: \"A quoted: title\"\n---\ntext", "A quoted: title")]
+    [InlineData("---\ntitle: From the front matter\n---\n# The heading wins\ntext", "The heading wins")]
+    [InlineData("---\ntags: [a]\n---\nno title anywhere", "note")]
+    [InlineData("---\ntitle:\n---\ntext", "note")]
+    [InlineData("title: not front matter\ntext", "note")]
+    public void should_title_a_note_with_its_first_level_one_heading_then_the_title_of_its_front_matter_or_its_file_name(string markdown, string expected)
     {
         MarkdownChunker.Title(markdown, "folder/note.md").Should().Be(expected);
     }

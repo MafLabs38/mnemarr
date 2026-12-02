@@ -127,12 +127,12 @@
 - The microphone needs HTTPS: a test environment is reached through its HTTPS address behind the proxy.
 - Not now: speaking the answers back; a global daily cap for all people together. A local Whisper server needs no code: it is the same provider with another address and its own models file.
 
-### 10. The incubator — **in progress** ([ADR 0052](adr/0052-the-incubator-keeps-ideas-as-folders-with-a-life-cycle.md))
+### 10. The incubator — **built** ([ADR 0052](adr/0052-the-incubator-keeps-ideas-as-folders-with-a-life-cycle.md))
 
-*Demo: from an assistant, "put this idea in the incubator"; the idea appears on the Incubator page; open it, change its status, read its files in the notes reader.*
+*Demo: from an assistant, or by voice in the chat, "put this idea in the incubator"; the idea appears on the Incubator page with no card to approve; open it, change its status, read its files in the notes reader.*
 
 - First pull request: the source kind `Ideas` (also in the configuration document), the card `idea.md` and its life cycle, the Incubator page and the idea's page, `/api/v1/ideas`, the MCP tools.
-- Second pull request: "Talk about this idea" opens the chat on the idea, the conventions of the cards in the chat's prompt, and the policy that lets it write ideas without a card and on its own initiative.
+- Second pull request: the conventions of the cards in the chat's prompt and the policy that lets the chat write ideas without a card and on its own initiative (the voice is the dictation of vertical 9; no button was needed), and the title of a card in the notes tree.
 - Not now: ideas noticed in conversations and proposed in an "unsorted" list; a `ready` idea turned into a repository by Orchestrarr.
 
 ## Not now
