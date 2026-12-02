@@ -160,7 +160,7 @@ function AccountRow({ account, roles, isSelf, onResult }: Readonly<RowProps>) {
             )}
             {account.kind === 'User' && (
               <Button
-                aria-label={translate('IdentityOf', { name: account.name })}
+                aria-label={translate('AssistantSignInOf', { name: account.name })}
                 onClick={() => setEditingIdentity(true)}
                 variant="quiet"
               >

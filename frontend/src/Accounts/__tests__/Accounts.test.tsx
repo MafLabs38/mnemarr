@@ -312,9 +312,9 @@ describe('Accounts', () => {
     renderWithProviders(<Accounts />);
     const alice = rowOf(await screen.findByRole('rowheader', { name: 'alice' }));
     const laptop = rowOf(screen.getByRole('rowheader', { name: 'laptop' }));
-    expect(within(laptop).queryByRole('button', { name: 'Identity of laptop' })).not.toBeInTheDocument();
+    expect(within(laptop).queryByRole('button', { name: 'Assistant sign-in of laptop' })).not.toBeInTheDocument();
 
-    await userEvent.click(within(alice).getByRole('button', { name: 'Identity of alice' }));
+    await userEvent.click(within(alice).getByRole('button', { name: 'Assistant sign-in of alice' }));
     await userEvent.type(screen.getByLabelText('Subject of the identity provider'), 'subject-of-alice');
     await userEvent.click(screen.getByRole('button', { name: 'Link' }));
 
@@ -335,7 +335,7 @@ describe('Accounts', () => {
     renderWithProviders(<Accounts />);
     const olivia = rowOf(await screen.findByRole('rowheader', { name: 'olivia' }));
 
-    await userEvent.click(within(olivia).getByRole('button', { name: 'Identity of olivia' }));
+    await userEvent.click(within(olivia).getByRole('button', { name: 'Assistant sign-in of olivia' }));
     expect(screen.getByText('Linked to subject-of-olivia')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Unlink' }));
 
@@ -357,7 +357,7 @@ describe('Accounts', () => {
     renderWithProviders(<Accounts />);
     const alice = rowOf(await screen.findByRole('rowheader', { name: 'alice' }));
 
-    await userEvent.click(within(alice).getByRole('button', { name: 'Identity of alice' }));
+    await userEvent.click(within(alice).getByRole('button', { name: 'Assistant sign-in of alice' }));
     await userEvent.type(screen.getByLabelText('Subject of the identity provider'), 'subject-of-alice');
     await userEvent.click(screen.getByRole('button', { name: 'Link' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('OAuth is off on this Mnemarr.');
