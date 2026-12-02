@@ -71,7 +71,7 @@ public sealed class McpAccessAttribute : Attribute
 /// switches say (the operator turned the consolidation on). A tool that is not offered does not exist for the caller, whatever its name says. A refusal of a tool (a stale version, a read-only source) is a tool error the
 /// assistant can read, not a failure of the protocol.
 /// </summary>
-public static class McpAccess
+internal static class McpAccess
 {
     public static McpAccessAttribute? Declared(IReadOnlyList<object>? metadata) => metadata?.OfType<McpAccessAttribute>().FirstOrDefault();
 

@@ -108,7 +108,9 @@ async function answerOf(response: Response): Promise<Answer> {
 
 function parse(json: string): Answer {
   try {
-    return json ? (JSON.parse(json) as Answer) : undefined;
+    const parsed: unknown = json ? JSON.parse(json) : undefined;
+    // Only an object can be an answer: `null` or a number in an event is nothing.
+    return typeof parsed === 'object' && parsed !== null ? (parsed as Answer) : undefined;
   } catch {
     return undefined;
   }

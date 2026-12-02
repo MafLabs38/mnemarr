@@ -86,7 +86,10 @@ test('a refusal with an event-stream body is an exception that says the status',
 });
 
 test('an event stream with no answer in it is no tools, not a crash', async () => {
-  assert.deepEqual(await stream([': a comment only\n\n', 'data: \n\n']).listTools(), []);
+  assert.deepEqual(
+    await stream([': a comment only\n\n', 'data: \n\n', 'data: null\n\n', 'data: 1\n\n']).listTools(),
+    [],
+  );
 });
 
 test('a tool that failed is a result the model reads, not an exception', async () => {

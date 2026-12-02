@@ -525,6 +525,33 @@ test.describe('smoke @smoke', () => {
     await expect(page.getByRole('link', { name: `Decision about the cache ${word}` })).toBeVisible();
   });
 
+  test('a call of more than four megabytes to the MCP endpoint is refused by the server', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const api = await signedInRequest(playwright, baseURL ?? '');
+    const account = await api.post('/api/v1/accounts', {
+      data: { name: unique('big'), kind: 'Service', role: 'Assistant' },
+    });
+    const key = await api.post(`/api/v1/accounts/${(await account.json()).id}/keys`, { data: { name: 'e2e' } });
+    const assistant = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: { 'X-Api-Key': (await key.json()).secret, Accept: 'application/json, text/event-stream' },
+    });
+
+    const refused = await assistant.post('/mcp', {
+      data: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'search', arguments: { query: 'x'.repeat(5 * 1024 * 1024) } },
+      },
+    });
+
+    // The only bound on the text that a tool may be given (a note is written whole): the real server enforces it, the test server of the integration tests cannot.
+    expect(refused.status()).toBe(413);
+  });
+
   test('an assistant asks for a machine over MCP, a person approves the request, and the code then works', async ({
     page,
     playwright,
