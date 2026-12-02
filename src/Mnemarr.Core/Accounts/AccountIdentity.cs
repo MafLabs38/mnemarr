@@ -127,6 +127,9 @@ public sealed class AccountIdentityService
 
     public AccountIdentity? Get(Guid accountId) => _identities.Get(accountId);
 
+    /// <summary>Whether a link was made at the identity provider that is configured now: one made at another no longer opens anything, and the page says so.</summary>
+    public bool IsCurrent(AccountIdentity identity) => string.Equals(identity.Issuer, _oauth.CurrentValue.Issuer, StringComparison.Ordinal);
+
     public IReadOnlyDictionary<Guid, AccountIdentity> All() => _identities.All();
 
     /// <summary>Links an account to the subject of the tokens of the configured identity provider.</summary>
@@ -139,7 +142,7 @@ public sealed class AccountIdentityService
             throw new RejectedException(Problem.Invalid, "Only the account of a person can be linked to an identity: a service account has keys.");
         }
 
-        var cleaned = (subject ?? string.Empty).Trim();
+        var cleaned = subject.Trim();
         if (cleaned.Length is 0 or > MaxSubjectLength || cleaned.Any(character => char.IsWhiteSpace(character) || char.IsControl(character)))
         {
             throw new RejectedException(Problem.Invalid, $"The subject is the text the identity provider gives a person (at most {MaxSubjectLength} characters, no space).");

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -123,15 +124,21 @@ public sealed class McpOAuthFixture : IClassFixture<McpOAuthFactory>, IClassFixt
     }
 
     [Fact]
-    public async Task should_call_a_tool_as_the_linked_account_and_leave_the_name_of_the_account_in_the_audit()
+    public async Task should_call_a_tool_as_the_linked_account_and_say_in_the_audit_who_it_was_and_that_it_came_by_oauth()
     {
-        await LinkedAsync("Admin", "subject-caller");
+        var id = await LinkedAsync("Admin", "subject-caller");
+        using var admin = await _oauth.SignedInClientAsync();
+        var name = (await admin.GetFromJsonAsync<JsonElement>($"/api/v1/accounts/{id}", Token)).GetProperty("name").GetString()!;
+        var machine = Callers.Unique("asked");
         using var client = _oauth.CreateClient();
 
-        using var response = await client.SendAsync(Rpc("tools/call", new { name = "get_status", arguments = new { } }, Jwt("subject-caller")), Token);
+        using var response = await client.SendAsync(Rpc("tools/call", new { name = "request_collector_enrolment", arguments = new { machine } }, Jwt("subject-caller")), Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await McpRpc.ReadAsync(response, Token))["result"]!["isError"].Should().BeNull();
+        var audit = await admin.GetFromJsonAsync<JsonElement>("/api/v1/audit?limit=200", Token);
+        audit.EnumerateArray().Should().Contain(entry => entry.GetProperty("actor").GetString() == $"{name} (via oauth)" && entry.GetProperty("target").GetString()!.Contains(machine, StringComparison.Ordinal),
+            "the call is the account's, and the audit says that it came by a token");
     }
 
     [Fact]
@@ -176,7 +183,7 @@ public sealed class McpOAuthFixture : IClassFixture<McpOAuthFactory>, IClassFixt
             ["another issuer"] = Jwt("subject-strict", issuer: "https://evil.example/realms/home"),
             ["expired"] = Jwt("subject-strict", expires: DateTime.UtcNow.AddMinutes(-10)),
             ["another key"] = Jwt("subject-strict", key: stranger),
-            ["no token at all"] = "eyJhbGciOiJub25lIn0.e30.",
+            ["no signature at all (alg none)"] = "eyJhbGciOiJub25lIn0.e30.",
         };
 
         foreach (var (why, token) in tokens)
@@ -184,6 +191,32 @@ public sealed class McpOAuthFixture : IClassFixture<McpOAuthFactory>, IClassFixt
             using var response = await client.SendAsync(Rpc("tools/list", null, token), Token);
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, $"a token with {why} is not the identity provider's");
         }
+    }
+
+    [Fact]
+    public async Task should_still_ask_for_the_header_of_a_browser_when_the_request_rides_on_a_cookie_whatever_bearer_comes_with_it()
+    {
+        using var browser = await _oauth.SignedInClientAsync();
+        browser.DefaultRequestHeaders.Remove("X-Mnemarr-Request");
+
+        using var response = await browser.SendAsync(Rpc("tools/list", null, "eyJhbGciOiJub25lIn0.e30.x"), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden, "a bearer shaped like a token must not lift the protection of a session cookie");
+    }
+
+    [Fact]
+    public async Task should_hold_to_a_short_list_the_endpoints_that_answer_without_signing_in_with_oauth_on_as_with_it_off()
+    {
+        static string[] Anonymous(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory) =>
+            [.. factory.Services.GetRequiredService<Microsoft.AspNetCore.Routing.EndpointDataSource>().Endpoints.OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+                .Where(endpoint => endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() is not null)
+                .Select(endpoint => endpoint.RoutePattern.RawText!)
+                .Order(StringComparer.Ordinal)];
+
+        await Task.CompletedTask;
+
+        Anonymous(_oauth).Should().Equal([.. Anonymous(_off).Append("/.well-known/oauth-protected-resource").Append("/.well-known/oauth-protected-resource/mcp").Order(StringComparer.Ordinal)],
+            "OAuth adds the description of the resource, which is public by design, and nothing else");
     }
 
     [Fact]

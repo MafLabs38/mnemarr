@@ -99,7 +99,7 @@ Claude Code uses a key. The **claude.ai** assistant, the desktop app and the pho
 
 1. In claude.ai, **Settings, Connectors, Add custom connector**: give it a name such as `Mnemarr` and the address `https://mnemarr.homelab.example/mcp`. If your identity provider has no dynamic registration, open the advanced settings and paste the client id and secret of the client that your operator registered for claude.ai.
 2. Connect. claude.ai sends you to the identity provider; sign in there.
-3. **The first time, Mnemarr refuses**: no account is linked to your sign-in yet. Ask an administrator (or do it yourself if you are one) to open **Activity** on the Accounts page: a line `mcp.oauth-unlinked` shows the *subject* of your sign-in. Then, on your account, press **Assistant sign-in**, paste the subject and **Link**. Connect again from claude.ai.
+3. **The first time, Mnemarr refuses**: no account is linked to your sign-in yet. Ask an administrator (or do it yourself if you are one) to open **Recent activity** on the Accounts page: a line `mcp.oauth-unlinked` shows the *subject* of your sign-in. Then, on your account, press **Assistant sign-in**, paste the subject and **Link**. Connect again from claude.ai.
 4. The connector then acts as your account, with **your role** (the writing tools only if the operator turned them on); claude.ai asks you to allow each tool.
 
 What a token may do is exactly what its account may do through a key; an administrator who disables the account, or unlinks it, ends the access at the next call.

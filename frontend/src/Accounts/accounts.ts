@@ -8,6 +8,8 @@ export interface AccountIdentity {
   issuer: string;
   subject: string;
   linkedAt: string;
+  /** False when the link was made at another identity provider than the one that is configured now: it opens nothing. */
+  current: boolean;
 }
 
 export interface AccountItem {

@@ -22,7 +22,7 @@ public sealed class RequestIntegrityMiddleware
     {
         var isWrite = !SafeMethods.Contains(context.Request.Method);
         var isApi = ApiPaths.IsApi(context.Request.Path);
-        if (isWrite && isApi && ApiKeyHeader.Read(context.Request) is null && !McpOAuth.HasJwt(context.Request) && !context.Request.Headers.ContainsKey(HeaderName) && !CarriesNoCookieToMcp(context.Request))
+        if (isWrite && isApi && ApiKeyHeader.Read(context.Request) is null && !context.Request.Headers.ContainsKey(HeaderName) && !CarriesNoCookieToMcp(context.Request))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return context.Response.WriteAsJsonAsync(

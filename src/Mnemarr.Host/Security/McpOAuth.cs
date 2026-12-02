@@ -74,7 +74,7 @@ public static class McpOAuth
             options.TokenValidationParameters.ValidIssuer = value.Issuer;
             options.TokenValidationParameters.ValidAudience = value.Resource!.Trim();
             options.TokenValidationParameters.NameClaimType = SubjectClaim;
-            options.Events = new JwtBearerEvents { OnTokenValidated = OnTokenValidated };
+            options.Events = new JwtBearerEvents { OnTokenValidated = OnTokenValidated, OnAuthenticationFailed = OnAuthenticationFailed };
         });
 
         services.AddAuthorizationBuilder().AddPolicy(PolicyName, policy => policy
@@ -139,6 +139,21 @@ public static class McpOAuth
 
         var token = authorization[bearer.Length..].Trim();
         return token.StartsWith("eyJ", StringComparison.Ordinal) && token.Count(c => c == '.') == 2;
+    }
+
+    /// <summary>
+    /// A token that fails because the identity provider could not be asked (a wrong authority, a provider that is down) is answered 401 like any other, and a client only shows "cannot connect": the log says why, since nothing
+    /// else does. A token that is merely not valid (expired, another audience) is nobody's business and is not logged here.
+    /// </summary>
+    private static Task OnAuthenticationFailed(AuthenticationFailedContext context)
+    {
+        if (context.Exception.Message.Contains("IDX20803", StringComparison.Ordinal) || context.Exception.Message.Contains("IDX20804", StringComparison.Ordinal))
+        {
+            context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Mnemarr.McpOAuth")
+                .LogWarning("The configuration of the identity provider could not be fetched ({Type}): every token of /mcp is refused until MNEMARR__MCP__OAUTH__AUTHORITY is right and the provider answers", context.Exception.GetType().Name);
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>Replaces the token's claims with the linked account's principal, or marks it unlinked (refused with a 403, and shown to the administrator).</summary>
@@ -229,12 +244,25 @@ public sealed class UnlinkedIdentityLog
     public void Record(string subject, string? name)
     {
         var now = _clock.GetUtcNow();
-        if (_seen.TryGetValue(subject, out var last) && now - last < Quiet)
+        var first = false;
+        // Decided in one step, so that two retries of the same subject at once write one line.
+        _seen.AddOrUpdate(
+            subject,
+            _ =>
+            {
+                first = true;
+                return now;
+            },
+            (_, last) =>
+            {
+                first = now - last >= Quiet;
+                return first ? now : last;
+            });
+        if (!first)
         {
             return;
         }
 
-        _seen[subject] = now;
         _logger.LogWarning("An OAuth token for {Subject} reached /mcp, but no enabled account is linked to it: link it on the Accounts page", subject);
         _audit.Append(AuditActors.Unknown, "mcp.oauth-unlinked", name ?? "-", $"subject {subject}: no enabled account is linked to this identity");
     }

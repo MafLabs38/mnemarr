@@ -68,7 +68,11 @@ function IdentityForm({ account, onDone }: Readonly<{ account: AccountItem; onDo
   if (account.identity) {
     return (
       <div className={styles.inline}>
-        <p>{translate('IdentityLinked', { subject: account.identity.subject })}</p>
+        <p>
+          {translate(account.identity.current ? 'IdentityLinked' : 'IdentityOtherProvider', {
+            subject: account.identity.subject,
+          })}
+        </p>
         <Button
           disabled={unlink.isPending}
           onClick={() => unlink.mutate(undefined, { onSuccess: onDone })}

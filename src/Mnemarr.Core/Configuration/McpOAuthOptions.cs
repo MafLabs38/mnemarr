@@ -52,7 +52,7 @@ public sealed class McpOAuthOptionsValidator : IValidateOptions<McpOAuthOptions>
             failures.Add("MNEMARR__MCP__OAUTH__AUTHORITY must be an absolute https address (http only on localhost).");
         }
 
-        if (resource is not null && !IsEndpointUri(resource))
+        if (resource is not null && !IsSafeUri(resource))
         {
             failures.Add("MNEMARR__MCP__OAUTH__RESOURCE must be the absolute https address of the MCP endpoint (e.g. https://mnemarr.example.com/mcp), without query or fragment.");
         }
@@ -65,12 +65,8 @@ public sealed class McpOAuthOptionsValidator : IValidateOptions<McpOAuthOptions>
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 
+    /// <summary>An absolute address without a query or a fragment, https (http only on a machine's own loopback).</summary>
     private static bool IsSafeUri(string value) =>
-        Uri.TryCreate(value, UriKind.Absolute, out var uri)
-        && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
-        && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);
-
-    private static bool IsEndpointUri(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri)
         && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
         && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);

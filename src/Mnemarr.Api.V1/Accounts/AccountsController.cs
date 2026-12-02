@@ -32,14 +32,16 @@ public sealed class AccountsController : ControllerBase
     public IReadOnlyList<AccountResource> GetAccounts()
     {
         var identities = _identities.All();
-        return [.. _store.List().Where(account => !account.IsSystem).Select(account => AccountResource.From(account, identities.GetValueOrDefault(account.Id)))];
+        return [.. _store.List().Where(account => !account.IsSystem).Select(account => AccountResource.From(account, identities.GetValueOrDefault(account.Id), IsCurrent(identities.GetValueOrDefault(account.Id))))];
     }
 
     [HttpGet("accounts/{id:guid}")]
     [ProducesResponseType<AccountResource>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public ActionResult<AccountResource> GetAccount(Guid id) =>
-        _store.Get(id) is { IsSystem: false } account ? AccountResource.From(account, _identities.Get(id)) : NotFound();
+        _store.Get(id) is { IsSystem: false } account ? AccountResource.From(account, _identities.Get(id), IsCurrent(_identities.Get(id))) : NotFound();
+
+    private bool IsCurrent(AccountIdentity? identity) => identity is null || _identities.IsCurrent(identity);
 
     [HttpPost("accounts")]
     [ProducesResponseType<AccountResource>(StatusCodes.Status201Created)]
@@ -56,13 +58,13 @@ public sealed class AccountsController : ControllerBase
 
     [HttpPut("accounts/{id:guid}")]
     public ActionResult<AccountResource> UpdateAccount(Guid id, UpdateAccountRequest request) =>
-        AccountResource.From(_accounts.Update(id, request.Role, request.Enabled, Actor), _identities.Get(id));
+        AccountResource.From(_accounts.Update(id, request.Role, request.Enabled, Actor), _identities.Get(id), IsCurrent(_identities.Get(id)));
 
     /// <summary>Links a person's account to the subject of the tokens of the identity provider of the MCP endpoint: a token with that subject then acts as the account (ADR 0051).</summary>
     [HttpPut("accounts/{id:guid}/identity")]
     [ProducesResponseType<AccountIdentityResource>(StatusCodes.Status200OK)]
     public ActionResult<AccountIdentityResource> LinkIdentity(Guid id, LinkIdentityRequest request) =>
-        AccountIdentityResource.From(_identities.Link(id, request.Subject, Actor));
+        AccountIdentityResource.From(_identities.Link(id, request.Subject, Actor), current: true);
 
     [HttpDelete("accounts/{id:guid}/identity")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

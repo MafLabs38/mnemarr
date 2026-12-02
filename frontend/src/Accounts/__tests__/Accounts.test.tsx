@@ -54,6 +54,7 @@ const accounts: AccountItem[] = [
       issuer: 'https://idp.example/realms/home',
       subject: 'subject-of-olivia',
       linkedAt: '2026-12-02T09:00:00Z',
+      current: true,
     },
   },
   { id: 's3', name: 'laptop', kind: 'Service', role: 'Collector', enabled: false, createdAt: '2026-11-03T09:00:00Z' },
@@ -346,6 +347,22 @@ describe('Accounts', () => {
       ),
     );
     await waitFor(() => expect(screen.queryByText('Linked to subject-of-olivia')).not.toBeInTheDocument());
+  });
+
+  it('says that a link made at another identity provider opens nothing any more', async () => {
+    const moved = accounts.map((account) =>
+      account.id === 'o4' && account.identity
+        ? { ...account, identity: { ...account.identity, current: false } }
+        : account,
+    );
+    server((method, path) => (method === 'GET' && path === '/accounts' ? { body: moved } : undefined));
+    renderWithProviders(<Accounts />);
+    const olivia = rowOf(await screen.findByRole('rowheader', { name: 'olivia' }));
+
+    await userEvent.click(within(olivia).getByRole('button', { name: 'Assistant sign-in of olivia' }));
+
+    expect(screen.getByText(/at another identity provider: it no longer opens anything/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlink' })).toBeInTheDocument();
   });
 
   it('shows why a subject was refused, and lets the form be given up', async () => {
