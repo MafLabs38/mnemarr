@@ -38,6 +38,8 @@ services:
       # The folder of the chat's journey, of its own: a source that shared the folder of another journey would index its notes too, and show in their backlinks.
       - /work/chromium-chat:uid=1654,gid=1654
       - /work/firefox-chat:uid=1654,gid=1654
+      # The ideas vault, as the configuration document declares it: one for the stack, shared by the journeys of both browsers (an idea of each carries a name of its own).
+      - /work/ideas:uid=1654,gid=1654
     # The first administrator, as a real deployment gives it: a name and the password in a mounted file (a test-only value).
     environment:
       MNEMARR__AUTH__ADMINUSER: admin
@@ -121,3 +123,6 @@ configs:
       knowledge:
         - name: seeded
           path: /notes/demo
+      ideas:
+        - name: ideas
+          path: /work/ideas
