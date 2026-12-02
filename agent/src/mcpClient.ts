@@ -1,5 +1,6 @@
 // A minimal MCP client over HTTP, for the adapters that are not a CLI (ADR 0035): the agent loop of such an adapter is its own, and Mnemarr's MCP server is the only
-// thing it talks to. One JSON-RPC message per POST, answered as JSON (the transport Mnemarr's server offers). The address and the headers (the key) come from the per-process configuration file that the session manager writes, never from the model.
+// thing it talks to. One JSON-RPC message per POST, answered as JSON or as an event stream with the answer in it (the Streamable HTTP transport of the official SDK that Mnemarr's server uses, ADR 0050).
+// The address and the headers (the key) come from the per-process configuration file that the session manager writes, never from the model.
 
 import { readFileSync } from 'node:fs';
 
@@ -70,15 +71,38 @@ export class McpClient {
     const timeout = AbortSignal.timeout(requestTimeoutMs);
     const response = await this.fetcher(this.endpoint.url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...this.endpoint.headers },
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        ...this.endpoint.headers,
+      },
       body: JSON.stringify({ jsonrpc: '2.0', id: this.nextId++, method, params }),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    const body = (await response.json().catch(() => undefined)) as
-      { result?: unknown; error?: { message?: string } } | undefined;
+    const body = await answerOf(response);
     if (!response.ok || body?.error) {
       throw new Error(body?.error?.message ?? `Mnemarr's MCP server answered ${response.status}.`);
     }
     return body?.result ?? {};
+  }
+}
+
+type Answer = { result?: unknown; error?: { message?: string } } | undefined;
+
+/** The JSON-RPC answer of a response: its body when it is JSON, the data of its first event when it is an event stream. */
+async function answerOf(response: Response): Promise<Answer> {
+  const text = await response.text().catch(() => '');
+  const stream = (response.headers.get('Content-Type') ?? '').includes('text/event-stream');
+  const json = stream
+    ? text
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice('data:'.length).trim())
+        .find((data) => data.length > 0)
+    : text;
+  try {
+    return json ? (JSON.parse(json) as Answer) : undefined;
+  } catch {
+    return undefined;
   }
 }

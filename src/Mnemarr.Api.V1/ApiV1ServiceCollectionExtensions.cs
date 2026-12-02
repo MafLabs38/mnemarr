@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mnemarr.Api.V1.Accounts;
+using Mnemarr.Api.V1.Mcp;
 using Mnemarr.Api.V1.SystemInfo;
 
 namespace Mnemarr.Api.V1;
@@ -10,8 +11,7 @@ public static class ApiV1ServiceCollectionExtensions
     public static IServiceCollection AddMnemarrApiV1(this IServiceCollection services)
     {
         services.AddSingleton<Collectors.InstallCommands>();
-        services.AddSingleton<Mcp.McpAdminTools>();
-        services.AddSingleton<Mcp.McpTools>();
+        services.AddMnemarrMcp();
         // The runner is a sibling container whose address can change when it is recreated: connections are renewed every two minutes.
         services.AddHttpClient<Chat.AgentRunnerClient>().ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) });
         services.AddSingleton<Chat.ChatService>();

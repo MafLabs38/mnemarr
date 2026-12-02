@@ -53,3 +53,4 @@ An accepted ADR is never edited to change its decision: a new ADR supersedes it.
 | [0047](0047-the-chat-takes-dictation-through-a-swappable-transcriber.md) | The chat takes dictation through a swappable transcriber, with a catalog of models as configuration | D-68 |
 | [0048](0048-the-review-agents-come-from-review-kit-and-follow-its-rules.md) | The review agents come from review-kit and follow its rules | D-69 |
 | [0049](0049-the-notes-reader-is-an-explorer-tree-and-no-longer-shows-tags.md) | The notes reader is an explorer tree and no longer shows tags | D-37 |
+| [0050](0050-the-mcp-server-is-the-official-sdk-as-portarrs-is.md) | The MCP server is the official SDK, as Portarr's is | D-70 |

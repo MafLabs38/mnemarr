@@ -1,5 +1,6 @@
 using Microsoft.OpenApi;
 using Mnemarr.Api.V1;
+using Mnemarr.Api.V1.Mcp;
 using Mnemarr.Core;
 using Mnemarr.Core.Accounts;
 using Mnemarr.Core.SystemInfo;
@@ -49,6 +50,7 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseMnemarrSecurity();
 app.MapControllers();
+app.MapMnemarrMcp();
 app.MapOpenApi();
 app.MapMnemarrHealthChecks();
 app.MapMnemarrFrontendFallback();

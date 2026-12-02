@@ -196,7 +196,7 @@ public sealed class EnrolmentApiFixture : EnrolmentFixtureBase, IClassFixture<En
             for (var i = 0; i < 25 && !refused; i++)
             {
                 var reply = await RpcAsync(callers["Assistant"], "tools/call", new { name = "request_collector_enrolment", arguments = new { machine = $"flood-{i}" } });
-                if (reply["result"]!["isError"]!.GetValue<bool>())
+                if (reply["result"]!["isError"]?.GetValue<bool>() == true)
                 {
                     reply["result"]!["content"]![0]!["text"]!.GetValue<string>().Should().Contain("approve");
                     refused = true;

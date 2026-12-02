@@ -95,7 +95,7 @@ A source that is declared read-write is also **written**: each change of a note 
 
 ## MCP (`Mcp`)
 
-Assistants reach Mnemarr over the Model Context Protocol at `POST /mcp` ([ADR 0023](adr/0023-notes-are-written-through-the-api-committed-to-git-and-offered-over-mcp.md)): HTTP, one JSON-RPC message per request, answered as JSON; no stream, no session. Create a **service account** (role `Assistant` to read and write, `Reader` to read) and an API key for it (optionally limited to some sources), and give the key as the `X-Api-Key` header. For Claude Code: `claude mcp add --transport http mnemarr https://<host>/mcp --header "X-Api-Key: <key>"`. What a key sees and does is what it may through the REST API.
+Assistants reach Mnemarr over the Model Context Protocol at `POST /mcp` ([ADR 0023](adr/0023-notes-are-written-through-the-api-committed-to-git-and-offered-over-mcp.md)): the official SDK of the protocol ([ADR 0050](adr/0050-the-mcp-server-is-the-official-sdk-as-portarrs-is.md)), over HTTP, one JSON-RPC message per request, answered as JSON or as an event stream; no session of its own. Create a **service account** (role `Assistant` to read and write, `Reader` to read) and an API key for it (optionally limited to some sources), and give the key as the `X-Api-Key` header. For Claude Code: `claude mcp add --transport http mnemarr https://<host>/mcp --header "X-Api-Key: <key>"`. What a key sees and does is what it may through the REST API.
 
 | Setting | Default | Meaning |
 |---|---|---|

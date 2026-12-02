@@ -172,8 +172,8 @@ public sealed class ContextApiFixture : IClassFixture<ConsolidationFactory>
         var word = Callers.Unique("zebra").Replace("-", string.Empty, StringComparison.Ordinal);
         await WriteAsync(callers, vault, $"kinds/{word}.md", Note("Kinds", "2026-11-05", "active", $"The {word} was decided."));
 
-        var response = await callers["Assistant"].PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = "search", arguments = new { query = word } } }, Token);
-        var hits = JsonDocument.Parse(JsonDocument.Parse(await response.Content.ReadAsStringAsync(Token)).RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement;
+        var response = await McpRpc.PostAsync(callers["Assistant"], new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = "search", arguments = new { query = word } } }, Token);
+        var hits = JsonDocument.Parse(JsonDocument.Parse((await McpRpc.ReadAsync(response, Token)).ToJsonString()).RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement;
 
         hits.EnumerateArray().Should().NotBeEmpty().And.OnlyContain(hit => hit.GetProperty("kind").GetString() == "Memory");
     }
@@ -183,8 +183,8 @@ public sealed class ContextApiFixture : IClassFixture<ConsolidationFactory>
     {
         var callers = await Callers.ForAsync(_factory);
 
-        var response = await callers["Assistant"].PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "initialize", @params = new { protocolVersion = "2025-06-18", capabilities = new { }, clientInfo = new { name = "test", version = "1" } } }, Token);
-        var instructions = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Token)).RootElement.GetProperty("result").GetProperty("instructions").GetString()!;
+        var response = await McpRpc.PostAsync(callers["Assistant"], new { jsonrpc = "2.0", id = 1, method = "initialize", @params = new { protocolVersion = "2025-06-18", capabilities = new { }, clientInfo = new { name = "test", version = "1" } } }, Token);
+        var instructions = JsonDocument.Parse((await McpRpc.ReadAsync(response, Token)).ToJsonString()).RootElement.GetProperty("result").GetProperty("instructions").GetString()!;
 
         instructions.Should().Contain("search the Memory source first").And.Contain("go down to the Conversations").And.Contain("ask Portarr");
     }

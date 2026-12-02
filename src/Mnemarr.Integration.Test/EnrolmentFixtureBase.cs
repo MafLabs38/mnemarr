@@ -46,15 +46,15 @@ public abstract class EnrolmentFixtureBase
 
     protected static async Task<JsonNode> RpcAsync(HttpClient client, string method, object parameters)
     {
-        var response = await client.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method, @params = parameters }, Token);
+        var response = await McpRpc.PostAsync(client, new { jsonrpc = "2.0", id = 1, method, @params = parameters }, Token);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
+        return await McpRpc.ReadAsync(response, Token)!;
     }
 
     protected static async Task<JsonNode> CallAsync(HttpClient client, string tool, object arguments)
     {
         var reply = await RpcAsync(client, "tools/call", new { name = tool, arguments });
-        reply["result"]!["isError"]!.GetValue<bool>().Should().BeFalse();
+        (reply["result"]!["isError"]?.GetValue<bool>() == true).Should().BeFalse();
         return JsonNode.Parse(reply["result"]!["content"]![0]!["text"]!.GetValue<string>())!;
     }
 }

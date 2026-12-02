@@ -34,6 +34,25 @@ test('the tools are listed with the key of the person', async () => {
   assert.equal(seen[0].headers['X-Api-Key'], 'mnc_x');
 });
 
+test('an answer that comes as an event stream is read as well, and the client says that it accepts both', async () => {
+  const seen: Record<string, string>[] = [];
+  const fetcher = ((_url: string, init: RequestInit) => {
+    seen.push(init.headers as Record<string, string>);
+    const event = JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools: [{ name: 'search', inputSchema: {} }] } });
+    return Promise.resolve(
+      new Response(`event: message\ndata: ${event}\n\n`, { headers: { 'Content-Type': 'text/event-stream' } }),
+    );
+  }) as unknown as typeof fetch;
+
+  const tools = await new McpClient({ url: 'http://mnemarr.example/mcp', headers: {} }, fetcher).listTools();
+
+  assert.deepEqual(
+    tools.map((tool) => tool.name),
+    ['search'],
+  );
+  assert.equal(seen[0].Accept, 'application/json, text/event-stream');
+});
+
 test('a tool that failed is a result the model reads, not an exception', async () => {
   const { mcp } = client(() => ({
     body: { result: { isError: true, content: [{ type: 'text', text: 'No such source.' }] } },
