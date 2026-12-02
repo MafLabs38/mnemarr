@@ -44,7 +44,32 @@ public sealed partial class IdeaService
     }
 
     /// <summary>The ideas the caller may see, the latest change first. The closed ones (done, dropped) only when asked for.</summary>
-    public IReadOnlyList<IdeaSummary> List(SourceScope scope, string? theme = null, IdeaStatus? status = null, bool includeClosed = false)
+    public IReadOnlyList<IdeaSummary> List(SourceScope scope, string? theme = null, IdeaStatus? status = null, bool includeClosed = false) =>
+        Listing(scope, theme, status, includeClosed).Ideas;
+
+    /// <summary>The themes that ideas already use, for the page to offer them.</summary>
+    public IReadOnlyList<string> Themes(SourceScope scope) => Listing(scope, includeClosed: true).Themes;
+
+    /// <summary>The ideas, and the themes of all ideas (closed ones too), from one reading of the vault.</summary>
+    public (IReadOnlyList<IdeaSummary> Ideas, IReadOnlyList<string> Themes) Listing(SourceScope scope, string? theme = null, IdeaStatus? status = null, bool includeClosed = false)
+    {
+        var all = ReadAll(scope);
+        var ideas = all.Where(idea => Wanted(idea, theme, status, includeClosed)).OrderByDescending(i => i.Updated).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase).ToList();
+        var themes = all.Select(i => i.Theme).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        return (ideas, themes);
+    }
+
+    private static bool Wanted(IdeaSummary idea, string? theme, IdeaStatus? status, bool includeClosed)
+    {
+        if (status is { } wanted)
+        {
+            return idea.Status == wanted && (theme is null || string.Equals(idea.Theme, theme, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return (includeClosed || !idea.Closed) && (theme is null || string.Equals(idea.Theme, theme, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private List<IdeaSummary> ReadAll(SourceScope scope)
     {
         var (_, folder) = Vault(scope);
         var ideas = new List<IdeaSummary>();
@@ -56,22 +81,12 @@ public sealed partial class IdeaService
                 continue;
             }
 
-            var closed = IdeaStatuses.IsClosed(card.Status);
-            if ((closed && !includeClosed && status is null) || (status is { } wanted && card.Status != wanted) || (theme is not null && !string.Equals(card.Theme, theme, StringComparison.OrdinalIgnoreCase)))
-            {
-                continue;
-            }
-
             var summary = card.Summary;
-            ideas.Add(new IdeaSummary(slug, card.Title, card.Pitch, card.Theme, card.Status, card.Next, card.Created, card.Updated, summary.Length > IdeaCard.SummaryChars ? summary[..IdeaCard.SummaryChars] : summary, closed));
+            ideas.Add(new IdeaSummary(slug, card.Title, card.Pitch, card.Theme, card.Status, card.Next, card.Created, card.Updated, summary.Length > IdeaCard.SummaryChars ? summary[..IdeaCard.SummaryChars] : summary, IdeaStatuses.IsClosed(card.Status)));
         }
 
-        return [.. ideas.OrderByDescending(i => i.Updated).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase)];
+        return ideas;
     }
-
-    /// <summary>The themes that ideas already use, for the page to offer them.</summary>
-    public IReadOnlyList<string> Themes(SourceScope scope) =>
-        [.. List(scope, includeClosed: true).Select(i => i.Theme).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
 
     public IdeaDetail Get(SourceScope scope, string slug, bool mayWrite)
     {

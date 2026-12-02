@@ -44,9 +44,9 @@ public sealed class IdeasController : ControllerBase
             return new IdeaListResource(false, [], [], statuses, false);
         }
 
-        var ideas = _ideas.List(scope, theme, IdeaStatusWords.Parse(status), includeClosed);
+        var (ideas, themes) = _ideas.Listing(scope, theme, IdeaStatusWords.Parse(status), includeClosed);
         var canWrite = MayWrite && Mnemarr.Core.Notes.NoteRights.Evaluate(vault.Kind, vault.Mode, mayWriteNotes: true).CanWrite;
-        return new IdeaListResource(true, [.. ideas.Select(IdeaSummaryResource.From)], _ideas.Themes(scope), statuses, canWrite);
+        return new IdeaListResource(true, [.. ideas.Select(IdeaSummaryResource.From)], themes, statuses, canWrite);
     }
 
     [HttpGet("{slug}")]
