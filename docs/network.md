@@ -31,7 +31,8 @@
 | Path | Publish outside the single sign-on? | Why |
 |---|---|---|
 | `/api/v1/ingest/*` | yes | a collector has no browser; the key is its proof (the installer, the program, `enrol` and `pair` need none: the code or the secret is what is secret, and a person's approval is needed) |
-| `/mcp` | yes | an assistant has no browser; the key is its proof |
+| `/mcp` | yes | an assistant has no browser; the key (or, with OAuth on, the token of the identity provider) is its proof |
+| `/.well-known/oauth-protected-resource` and `…/mcp` | yes, only when OAuth is on ([ADR 0051](adr/0051-oauth-on-the-mcp-endpoint-for-hosted-assistants.md)) | the description of the resource, public by design (RFC 9728): a hosted assistant reads it before it has anything to prove. The identity provider must be reachable from the cloud of the assistant too |
 | `/api/v1/context` (exact) | yes | the start-of-session hook ([connect Claude](user/connect-claude.md)) has no browser; its read key, opt-in and revocable, is its proof ([ADR 0046](adr/0046-the-start-of-session-hook-is-published-like-ingestion-and-mcp.md)) |
 | everything else (`/`, `/api/v1/*`, `/health/*`) | **no**: behind the single sign-on | the interface and the administration; the page `/link`, where a person approves a computer that asked to be linked, is part of it: it is opened in the browser of the person, who is signed in. The address of that page is built from `Collectors:PublicUrl` (the address given to collectors), so that address must reach the interface for a person: a Mnemarr whose collectors use a separate host name that publishes only the ingest prefix needs its own setting for it (not built: [ROADMAP](ROADMAP.md)) |
 

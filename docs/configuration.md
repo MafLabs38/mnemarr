@@ -95,12 +95,22 @@ A source that is declared read-write is also **written**: each change of a note 
 
 ## MCP (`Mcp`)
 
-Assistants reach Mnemarr over the Model Context Protocol at `POST /mcp` ([ADR 0023](adr/0023-notes-are-written-through-the-api-committed-to-git-and-offered-over-mcp.md)): HTTP, one JSON-RPC message per request, answered as JSON; no stream, no session. Create a **service account** (role `Assistant` to read and write, `Reader` to read) and an API key for it (optionally limited to some sources), and give the key as the `X-Api-Key` header. For Claude Code: `claude mcp add --transport http mnemarr https://<host>/mcp --header "X-Api-Key: <key>"`. What a key sees and does is what it may through the REST API.
+Assistants reach Mnemarr over the Model Context Protocol at `POST /mcp` ([ADR 0023](adr/0023-notes-are-written-through-the-api-committed-to-git-and-offered-over-mcp.md)): the official SDK of the protocol ([ADR 0050](adr/0050-the-mcp-server-is-the-official-sdk-as-portarrs-is.md)), over HTTP, one JSON-RPC message per request, answered as JSON or as an event stream; no session of its own. Create a **service account** (role `Assistant` to read and write, `Reader` to read) and an API key for it (optionally limited to some sources), and give the key as the `X-Api-Key` header. For Claude Code: `claude mcp add --transport http mnemarr https://<host>/mcp --header "X-Api-Key: <key>"`. What a key sees and does is what it may through the REST API. A call with no key is answered 401; `GET /mcp` is refused (the server opens no stream and keeps no session).
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `MNEMARR__MCP__WRITETOOLS` | `false` | Whether the tools that write notes (`create_note`, `update_note`, `append_to_note`, `rename_note`, `delete_note`) are offered. Off by default, and an environment setting on purpose: neither the database nor the API can turn it on. A tool is only offered to a role that holds its permission, and a source that is read-only refuses writes whatever this says. |
 | `MNEMARR__MCP__SOURCETOOLS` | `false` | Whether the tools that look after sources (`create_source`, `update_source`, `delete_source`, `index_source`, `sync_source`) are offered, **as well as** `WRITETOOLS` being on. Apart from the notes' switch on purpose: an operator who let assistants write notes has not let them declare or forget sources. Every key whose role holds `sources.manage` (Operator) gets them, not only the chat: turn it on only for assistants you trust with that. |
+
+**OAuth for assistants of claude.ai** ([ADR 0051](adr/0051-oauth-on-the-mcp-endpoint-for-hosted-assistants.md)), off until both of the first two are set; half a configuration, or an `http` address that is not a loopback, stops the start:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MNEMARR__MCP__OAUTH__AUTHORITY` | none | The issuer of the tokens, such as a Keycloak realm (`https://sso.example.org/realms/home`). |
+| `MNEMARR__MCP__OAUTH__RESOURCE` | none | The public address of `/mcp` as clients type it (`https://mnemarr.example.org/mcp`): the audience a token must carry and the `resource` of the published metadata. |
+| `MNEMARR__MCP__OAUTH__SCOPE` | `mnemarr-mcp` | The scope that clients ask for, the one the identity provider maps to that audience. |
+
+With it on, `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp` describe the resource, a call with no credential is answered 401 with their address, and a token acts as the person's account that an administrator linked to its subject (Accounts, *Assistant sign-in*). Keys and sessions keep working.
 
 Tools that read: `list_sources`, `search`, `list_notes`, `read_note` (gives the `version` to send back with `update_note`), `list_tags`. A tool that asks: `request_collector_enrolment` (role `Assistant` or `Admin`) opens a request to add a machine and returns a one-time code and the command to run; it is of no use until a person who manages the collectors approves it in the interface.
 

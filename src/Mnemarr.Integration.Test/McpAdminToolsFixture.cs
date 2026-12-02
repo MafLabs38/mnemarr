@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -27,11 +28,7 @@ public sealed class McpAdminToolsFixture : IClassFixture<MnemarrFactory>, IClass
         return factory.CreateKeyClient(await Callers.CreateKeyAsync(admin, account));
     }
 
-    private static async Task<JsonNode> RpcAsync(HttpClient client, string method, object? parameters = null)
-    {
-        var response = await client.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method, @params = parameters }, Token);
-        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
-    }
+    private static Task<JsonNode> RpcAsync(HttpClient client, string method, object? parameters = null) => McpRpc.CallAsync(client, method, parameters, 1, Token);
 
     private static async Task<List<string>> ToolsAsync(HttpClient client) =>
         [.. (await RpcAsync(client, "tools/list"))["result"]!["tools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>())];
@@ -118,10 +115,16 @@ public sealed class McpAdminToolsFixture : IClassFixture<MnemarrFactory>, IClass
         // The runner of the chat lets a tool run without asking when its name starts with get_, list_, find_ or read_ (or is "search"): a tool that changes something must never match.
         // The other way is safe: a tool that only asks for a change that a person approves later (request_collector_enrolment) is a read by Mnemarr and a card by the runner.
         var reads = new[] { "get_", "list_", "find_", "read_" };
-        foreach (var tool in Mnemarr.Api.V1.Mcp.McpTools.All)
+        var tools = Mnemarr.Api.V1.Mcp.McpServiceCollectionExtensions.ToolTypes.SelectMany(type => type.GetMethods())
+            .Select(method => (Tool: method.GetCustomAttribute<ModelContextProtocol.Server.McpServerToolAttribute>(), Access: method.GetCustomAttribute<Mnemarr.Api.V1.Mcp.McpAccessAttribute>()))
+            .Where(known => known.Tool is not null)
+            .ToList();
+        tools.Should().NotBeEmpty();
+        foreach (var (tool, access) in tools)
         {
-            var looksLikeARead = tool.Name == "search" || reads.Any(prefix => tool.Name.StartsWith(prefix, StringComparison.Ordinal));
-            (looksLikeARead && tool.Writes).Should().BeFalse($"the runner would let {tool.Name} run without asking, and it changes something");
+            access.Should().NotBeNull($"{tool!.Name} must declare what it needs: a tool that declares nothing is denied");
+            var looksLikeARead = tool.Name == "search" || reads.Any(prefix => tool.Name!.StartsWith(prefix, StringComparison.Ordinal));
+            (looksLikeARead && access!.Writes).Should().BeFalse($"the runner would let {tool.Name} run without asking, and it changes something");
         }
     }
 

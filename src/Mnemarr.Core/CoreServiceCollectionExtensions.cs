@@ -68,6 +68,8 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<DatabaseBackup>();
         services.AddHostedService<BackupService>();
         services.AddSingleton<AccountService>();
+        services.AddSingleton<IAccountIdentityStore, SqliteAccountIdentityStore>();
+        services.AddSingleton<AccountIdentityService>();
         services.AddSingleton<SignInService>();
         services.AddSingleton<ApiKeyService>();
         services.AddSingleton<AdminAccountSeeder>();
@@ -77,6 +79,8 @@ public static class CoreServiceCollectionExtensions
         services.AddOptions<IndexingOptions>().Bind(configuration.GetSection("Indexing")).ValidateOnStart();
         services.AddSingleton<IValidateOptions<IndexingOptions>, IndexingOptionsValidator>();
         services.AddOptions<McpOptions>().Bind(configuration.GetSection("Mcp"));
+        services.AddOptions<McpOAuthOptions>().Bind(configuration.GetSection(McpOAuthOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<McpOAuthOptions>, McpOAuthOptionsValidator>();
         services.AddOptions<GitOptions>().Bind(configuration.GetSection("Git")).ValidateOnStart();
         services.AddSingleton<IValidateOptions<GitOptions>, GitOptionsValidator>();
         services.AddSingleton<GitCredentials>();

@@ -48,7 +48,7 @@ public sealed class ChatTokenLifetimeFixture : IClassFixture<ChatFactory>
     {
         using var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", token);
-        return (await client.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "tools/list" }, Token)).StatusCode;
+        return (await McpRpc.PostAsync(client, new { jsonrpc = "2.0", id = 1, method = "tools/list" }, Token)).StatusCode;
     }
 
     [Fact]

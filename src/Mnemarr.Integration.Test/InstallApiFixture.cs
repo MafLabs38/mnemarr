@@ -245,10 +245,10 @@ public sealed class InstallApiFixture : IClassFixture<DownloadsFactory>, IClassF
     {
         var callers = await Callers.ForAsync(_factory);
 
-        var response = await callers["Assistant"].PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = "request_collector_enrolment", arguments = new { machine = Callers.Unique("pc") } } }, Token);
+        var response = await McpRpc.PostAsync(callers["Assistant"], new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = "request_collector_enrolment", arguments = new { machine = Callers.Unique("pc") } } }, Token);
 
-        var result = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!["result"]!;
-        result["isError"]!.GetValue<bool>().Should().BeFalse();
+        var result = (await McpRpc.ReadAsync(response, Token))["result"]!;
+        (result["isError"]?.GetValue<bool>() == true).Should().BeFalse();
         var reply = JsonNode.Parse(result["content"]![0]!["text"]!.GetValue<string>())!;
         reply["install"]!.AsArray().Select(item => item!["system"]!.GetValue<string>()).Should().BeEquivalentTo(["windows", "unix"]);
         reply["install"]![0]!["command"]!.GetValue<string>().Should().Contain("install.ps1?code=");
