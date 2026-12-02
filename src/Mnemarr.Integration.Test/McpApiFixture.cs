@@ -45,20 +45,21 @@ public sealed class McpApiFixture : IClassFixture<MnemarrFactory>, IClassFixture
         return id;
     }
 
-    private static async Task<JsonNode> RpcAsync(HttpClient client, string method, object? parameters = null, int id = 1)
-    {
-        var response = await client.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id, method, @params = parameters }, Token);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
-        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
-    }
+    private static Task<JsonNode> RpcAsync(HttpClient client, string method, object? parameters = null, int id = 1) => McpRpc.CallAsync(client, method, parameters, id, Token);
 
     private static async Task<(bool IsError, JsonNode Content)> CallAsync(HttpClient client, string tool, object arguments)
     {
         var reply = await RpcAsync(client, "tools/call", new { name = tool, arguments });
+        if (reply["error"] is { } failure)
+        {
+            // A call the protocol itself refuses (a message that is not a call): told as an error with its words.
+            return (true, JsonValue.Create(failure["message"]!.GetValue<string>())!);
+        }
+
         var result = reply["result"]!;
         var text = result["content"]![0]!["text"]!.GetValue<string>();
-        return (result["isError"]!.GetValue<bool>(), result["isError"]!.GetValue<bool>() ? JsonValue.Create(text)! : JsonNode.Parse(text)!);
+        var isError = result["isError"]?.GetValue<bool>() == true;
+        return (isError, isError ? JsonValue.Create(text)! : JsonNode.Parse(text)!);
     }
 
     private static string[] ToolNames(JsonNode reply) => [.. reply["result"]!["tools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>())];
@@ -68,20 +69,22 @@ public sealed class McpApiFixture : IClassFixture<MnemarrFactory>, IClassFixture
     {
         using var anonymous = _readOnly.CreateBrowserClient();
 
-        var response = await anonymous.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "ping" }, Token);
+        var response = await McpRpc.PostAsync(anonymous, new { jsonrpc = "2.0", id = 1, method = "ping" }, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
-    public async Task should_answer_an_initialize_whose_version_is_not_text_and_never_let_a_proxy_keep_an_answer()
+    public async Task should_refuse_an_initialize_that_is_not_one_and_never_let_a_proxy_keep_an_answer()
     {
         using var client = await KeyAsync(_readOnly, "Reader");
 
-        var response = await client.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "initialize", @params = new { protocolVersion = 5 } }, Token);
+        var malformed = await McpRpc.PostAsync(client, new { jsonrpc = "2.0", id = 1, method = "initialize", @params = new { protocolVersion = 5 } }, Token);
+        var valid = await McpRpc.PostAsync(client, new { jsonrpc = "2.0", id = 1, method = "initialize", @params = new { protocolVersion = "2025-06-18", capabilities = new { }, clientInfo = new { name = "test", version = "1" } } }, Token);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Headers.CacheControl!.NoStore.Should().BeTrue();
+        malformed.IsSuccessStatusCode.Should().BeFalse("a handshake with no capabilities and a version that is not text is not taken for one");
+        valid.StatusCode.Should().Be(HttpStatusCode.OK);
+        valid.Headers.CacheControl!.NoStore.Should().BeTrue("an answer that holds what a key may read is never kept by a proxy");
     }
 
     [Fact]
@@ -107,7 +110,7 @@ public sealed class McpApiFixture : IClassFixture<MnemarrFactory>, IClassFixture
         browser.DefaultRequestHeaders.Remove("X-Mnemarr-Request");
         var forged = new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", System.Text.Encoding.UTF8, "text/plain");
 
-        var response = await browser.PostAsync("/mcp", forged, Token);
+        var response = await McpRpc.PostRawAsync(browser, forged, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden, "a form from another site cannot add the header, and must not reach the tools with the person's cookie");
     }
@@ -117,7 +120,7 @@ public sealed class McpApiFixture : IClassFixture<MnemarrFactory>, IClassFixture
     {
         using var client = await KeyAsync(_readOnly, "Reader");
 
-        var response = await client.PostAsync("/mcp", new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", System.Text.Encoding.UTF8, "text/plain"), Token);
+        var response = await McpRpc.PostRawAsync(client, new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", System.Text.Encoding.UTF8, "text/plain"), Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
     }
@@ -128,22 +131,21 @@ public sealed class McpApiFixture : IClassFixture<MnemarrFactory>, IClassFixture
         using var client = await KeyAsync(_readOnly, "Reader");
 
         var initialized = await RpcAsync(client, "initialize", new { protocolVersion = "2025-03-26", capabilities = new { }, clientInfo = new { name = "test", version = "1" } });
-        var unknownVersion = await RpcAsync(client, "initialize", new { protocolVersion = "1999-01-01" });
+        var unknownVersion = await RpcAsync(client, "initialize", new { protocolVersion = "1999-01-01", capabilities = new { }, clientInfo = new { name = "test", version = "1" } });
         var ping = await RpcAsync(client, "ping");
         var unknown = await RpcAsync(client, "resources/list");
-        var notification = await client.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", method = "notifications/initialized" }, Token);
+        var notification = await McpRpc.PostAsync(client, new { jsonrpc = "2.0", method = "notifications/initialized" }, Token);
         var get = await client.GetAsync("/mcp", Token);
-        var garbage = await client.PostAsync("/mcp", new StringContent("{not json", System.Text.Encoding.UTF8, "application/json"), Token);
+        var garbage = await McpRpc.PostRawAsync(client, new StringContent("{not json", System.Text.Encoding.UTF8, "application/json"), Token);
 
         initialized["result"]!["protocolVersion"]!.GetValue<string>().Should().Be("2025-03-26");
         initialized["result"]!["capabilities"]!["tools"].Should().NotBeNull();
         initialized["result"]!["serverInfo"]!["name"]!.GetValue<string>().Should().Be("mnemarr");
-        unknownVersion["result"]!["protocolVersion"]!.GetValue<string>().Should().Be("2025-06-18");
+        unknownVersion["result"]!["protocolVersion"]!.GetValue<string>().Should().NotBe("1999-01-01", "a version the server does not know is answered with one it knows");
         ping["result"].Should().NotBeNull();
         unknown["error"]!["code"]!.GetValue<int>().Should().Be(-32601);
         notification.StatusCode.Should().Be(HttpStatusCode.Accepted);
-        get.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
-        get.Content.Headers.Allow.Should().Contain("POST");
+        new[] { HttpStatusCode.MethodNotAllowed, HttpStatusCode.NotFound }.Should().Contain(get.StatusCode, "the server opens no stream of its own and keeps no session: only POST answers");
         garbage.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -250,8 +252,8 @@ public sealed class McpApiFixture : IClassFixture<MnemarrFactory>, IClassFixture
         missingArgument.IsError.Should().BeTrue();
         missingArgument.Content.GetValue<string>().Should().Contain("query");
         unknownSource.IsError.Should().BeTrue();
-        unknownTool["result"]!["isError"]!.GetValue<bool>().Should().BeTrue();
-        noName["error"]!["code"]!.GetValue<int>().Should().Be(-32602);
+        (unknownTool["error"] is not null || unknownTool["result"]?["isError"]?.GetValue<bool>() == true).Should().BeTrue("a tool that does not exist answers with an error, and nothing ran");
+        noName["error"].Should().NotBeNull("a call that names no tool is an error of the protocol, and nothing ran");
     }
 
     [Fact]

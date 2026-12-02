@@ -39,8 +39,8 @@ public sealed class IngestApiFixture : IClassFixture<MnemarrFactory>
         (await sent.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("next").GetInt64().Should().Be(2);
         var found = await callers["Assistant"].GetFromJsonAsync<JsonElement>($"/api/v1/search?q={word}", Token);
         found.EnumerateArray().Select(hit => hit.GetProperty("path").GetString()).Distinct().Should().ContainSingle().Which.Should().StartWith($"{machine}/mnemarr/2026-11-04-");
-        var mcp = await callers["Assistant"].PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = "search", arguments = new { query = word } } }, Token);
-        var mcpText = await mcp.Content.ReadAsStringAsync(Token);
+        var mcp = await McpRpc.PostAsync(callers["Assistant"], new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = "search", arguments = new { query = word } } }, Token);
+        var mcpText = (await McpRpc.ReadAsync(mcp, Token)).ToJsonString();
         mcpText.Should().Contain($"{machine}/mnemarr/2026-11-04-");
         mcpText.Should().Contain("match", "the tool says how each hit matched");
     }
@@ -178,9 +178,9 @@ public sealed class IngestApiFixture : IClassFixture<MnemarrFactory>
         var path = hits[0].GetProperty("path").GetString()!;
         (await callers["Reader"].GetAsync($"/api/v1/notes/{sourceId}/{path}", Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await callers["Assistant"].GetAsync($"/api/v1/notes/{sourceId}/{path}", Token)).StatusCode.Should().Be(HttpStatusCode.OK);
-        var mcp = await callers["Reader"].PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = "search", arguments = new { query = word } } }, Token);
-        var reply = JsonDocument.Parse(await mcp.Content.ReadAsStringAsync(Token)).RootElement.GetProperty("result");
-        reply.GetProperty("isError").GetBoolean().Should().BeFalse();
+        var mcp = await McpRpc.PostAsync(callers["Reader"], new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = "search", arguments = new { query = word } } }, Token);
+        var reply = JsonDocument.Parse((await McpRpc.ReadAsync(mcp, Token)).ToJsonString()).RootElement.GetProperty("result");
+        (reply.TryGetProperty("isError", out var isError) && isError.GetBoolean()).Should().BeFalse();
         reply.GetProperty("content")[0].GetProperty("text").GetString().Should().Be("[]", "a reader key finds nothing of the conversations over MCP either");
     }
 }

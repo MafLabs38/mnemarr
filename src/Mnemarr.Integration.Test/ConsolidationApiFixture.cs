@@ -51,9 +51,9 @@ public sealed class ConsolidationApiFixture : IClassFixture<ConsolidationFactory
     {
         using var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", token);
-        var response = await client.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method, @params = parameters }, Token);
+        var response = await McpRpc.PostAsync(client, new { jsonrpc = "2.0", id = 1, method, @params = parameters }, Token);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
+        return await McpRpc.ReadAsync(response, Token)!;
     }
 
     private async Task<JsonElement> StatusAsync(HttpClient client) => await client.GetFromJsonAsync<JsonElement>("/api/v1/consolidation", Token);

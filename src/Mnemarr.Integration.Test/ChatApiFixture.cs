@@ -44,9 +44,9 @@ public sealed class ChatApiFixture : IClassFixture<ChatFactory>, IClassFixture<M
 
     private static async Task<JsonNode> RpcAsync(HttpClient client, string method, object? parameters = null)
     {
-        var response = await client.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method, @params = parameters }, Token);
+        var response = await McpRpc.PostAsync(client, new { jsonrpc = "2.0", id = 1, method, @params = parameters }, Token);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
+        return await McpRpc.ReadAsync(response, Token)!;
     }
 
     [Fact]
@@ -191,8 +191,8 @@ public sealed class ChatApiFixture : IClassFixture<ChatFactory>, IClassFixture<M
         }
 
         var refused = JsonNode.Parse(_factory.Runner.Requests.Last(request => request.Path.EndsWith($"{id}/messages", StringComparison.Ordinal)).Body!)!["mcpToken"]!.GetValue<string>();
-        (await WithToken(refused).PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "tools/list" }, Token)).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "a refused message leaves no token behind");
-        (await WithToken(accepted).PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "tools/list" }, Token)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await McpRpc.PostAsync(WithToken(refused), new { jsonrpc = "2.0", id = 1, method = "tools/list" }, Token)).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "a refused message leaves no token behind");
+        (await McpRpc.PostAsync(WithToken(accepted), new { jsonrpc = "2.0", id = 1, method = "tools/list" }, Token)).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public sealed class ChatApiFixture : IClassFixture<ChatFactory>, IClassFixture<M
 
         (await token.GetAsync("/api/v1/notes", Token)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await token.GetAsync("/api/v1/accounts", Token)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await token.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "tools/list" }, Token)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await McpRpc.PostAsync(token, new { jsonrpc = "2.0", id = 1, method = "tools/list" }, Token)).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
