@@ -161,6 +161,7 @@ public sealed class AccountIdentityServiceFixture : IDisposable
 
         subject.IsCurrent(identity).Should().BeTrue();
         subject.IsCurrent(identity with { Issuer = "https://old.example/realms/home" }).Should().BeFalse("the page says to link again");
+        Subject(oauthOn: false).IsCurrent(identity).Should().BeTrue("with OAuth off there is no provider to compare with, and the links wait");
     }
 
     private sealed class Monitor(McpOAuthOptions value) : IOptionsMonitor<McpOAuthOptions>

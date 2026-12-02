@@ -127,8 +127,11 @@ public sealed class AccountIdentityService
 
     public AccountIdentity? Get(Guid accountId) => _identities.Get(accountId);
 
-    /// <summary>Whether a link was made at the identity provider that is configured now: one made at another no longer opens anything, and the page says so.</summary>
-    public bool IsCurrent(AccountIdentity identity) => string.Equals(identity.Issuer, _oauth.CurrentValue.Issuer, StringComparison.Ordinal);
+    /// <summary>
+    /// Whether a link was made at the identity provider that is configured now: one made at another no longer opens anything, and the page says so. With OAuth off there is no provider to compare with, and nothing is said
+    /// of the links that were made (they work again when it is turned back on).
+    /// </summary>
+    public bool IsCurrent(AccountIdentity identity) => _oauth.CurrentValue.Issuer is not { } issuer || string.Equals(identity.Issuer, issuer, StringComparison.Ordinal);
 
     public IReadOnlyDictionary<Guid, AccountIdentity> All() => _identities.All();
 

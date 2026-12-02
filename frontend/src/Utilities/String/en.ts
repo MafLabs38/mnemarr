@@ -96,7 +96,7 @@ const en = {
   AssistantSignInOf: 'Assistant sign-in of {name}',
   IdentitySubject: 'Subject of the identity provider',
   IdentityHelp:
-    'The subject is the text that the identity provider gives this person. A token that carries it opens the MCP endpoint as this account, with its role. The Activity below shows the subject of a token that reached Mnemarr and was refused.',
+    'The subject is the text that the identity provider gives this person. A token that carries it opens the MCP endpoint as this account, with its role. The Recent activity below shows the subject of a token that reached Mnemarr and was refused.',
   IdentityLinked: 'Linked to {subject}',
   IdentityOtherProvider:
     'Linked to {subject} at another identity provider: it no longer opens anything. Unlink it and link again.',

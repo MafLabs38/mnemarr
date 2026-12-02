@@ -47,6 +47,7 @@ public static class McpOAuth
     public static IServiceCollection AddMnemarrMcpOAuth(this IServiceCollection services)
     {
         services.AddSingleton<UnlinkedIdentityLog>();
+        services.AddSingleton<ProviderDownLog>();
         services.AddAuthentication()
             .AddJwtBearer(TokenScheme)
             .AddScheme<AuthenticationSchemeOptions, McpChallengeHandler>(ChallengeScheme, null)
@@ -147,12 +148,7 @@ public static class McpOAuth
     /// </summary>
     private static Task OnAuthenticationFailed(AuthenticationFailedContext context)
     {
-        if (context.Exception.Message.Contains("IDX20803", StringComparison.Ordinal) || context.Exception.Message.Contains("IDX20804", StringComparison.Ordinal))
-        {
-            context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Mnemarr.McpOAuth")
-                .LogWarning("The configuration of the identity provider could not be fetched ({Type}): every token of /mcp is refused until MNEMARR__MCP__OAUTH__AUTHORITY is right and the provider answers", context.Exception.GetType().Name);
-        }
-
+        context.HttpContext.RequestServices.GetRequiredService<ProviderDownLog>().Record(context.Exception);
         return Task.CompletedTask;
     }
 
@@ -265,5 +261,40 @@ public sealed class UnlinkedIdentityLog
 
         _logger.LogWarning("An OAuth token for {Subject} reached /mcp, but no enabled account is linked to it: link it on the Accounts page", subject);
         _audit.Append(AuditActors.Unknown, "mcp.oauth-unlinked", name ?? "-", $"subject {subject}: no enabled account is linked to this identity");
+    }
+}
+
+/// <summary>
+/// Says in the log, at most once a minute, that the identity provider could not be asked: a client that retries does not fill it, and the administrator reads the reason that a client does not show. A token that is merely not
+/// valid (expired, another audience) is nobody's business and is not logged.
+/// </summary>
+public sealed class ProviderDownLog
+{
+    private static readonly TimeSpan Quiet = TimeSpan.FromMinutes(1);
+
+    private readonly TimeProvider _clock;
+    private readonly ILogger<ProviderDownLog> _logger;
+    private long _last = long.MinValue;
+
+    public ProviderDownLog(TimeProvider clock, ILogger<ProviderDownLog> logger)
+    {
+        _clock = clock;
+        _logger = logger;
+    }
+
+    public void Record(Exception failure)
+    {
+        // IDX20803 and IDX20804: the configuration of the provider could not be retrieved.
+        if (!failure.Message.Contains("IDX20803", StringComparison.Ordinal) && !failure.Message.Contains("IDX20804", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var now = _clock.GetTimestamp();
+        var last = Interlocked.Read(ref _last);
+        if ((last == long.MinValue || _clock.GetElapsedTime(last, now) >= Quiet) && Interlocked.CompareExchange(ref _last, now, last) == last)
+        {
+            _logger.LogWarning("The configuration of the identity provider could not be fetched ({Type}): every token of /mcp is refused until MNEMARR__MCP__OAUTH__AUTHORITY is right and the provider answers", failure.GetType().Name);
+        }
     }
 }

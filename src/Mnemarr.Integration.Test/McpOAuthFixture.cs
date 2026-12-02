@@ -205,7 +205,7 @@ public sealed class McpOAuthFixture : IClassFixture<McpOAuthFactory>, IClassFixt
     }
 
     [Fact]
-    public async Task should_hold_to_a_short_list_the_endpoints_that_answer_without_signing_in_with_oauth_on_as_with_it_off()
+    public void should_hold_to_a_short_list_the_endpoints_that_answer_without_signing_in_with_oauth_on_as_with_it_off()
     {
         static string[] Anonymous(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory) =>
             [.. factory.Services.GetRequiredService<Microsoft.AspNetCore.Routing.EndpointDataSource>().Endpoints.OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
@@ -213,10 +213,36 @@ public sealed class McpOAuthFixture : IClassFixture<McpOAuthFactory>, IClassFixt
                 .Select(endpoint => endpoint.RoutePattern.RawText!)
                 .Order(StringComparer.Ordinal)];
 
-        await Task.CompletedTask;
-
         Anonymous(_oauth).Should().Equal([.. Anonymous(_off).Append("/.well-known/oauth-protected-resource").Append("/.well-known/oauth-protected-resource/mcp").Order(StringComparer.Ordinal)],
             "OAuth adds the description of the resource, which is public by design, and nothing else");
+    }
+
+    [Fact]
+    public async Task should_say_that_a_link_made_at_another_identity_provider_is_not_the_current_one()
+    {
+        var id = await LinkedAsync("Reader", "subject-moved");
+        _oauth.Services.GetRequiredService<Mnemarr.Core.Accounts.IAccountIdentityStore>()
+            .Link(id, new Mnemarr.Core.Accounts.AccountIdentity("https://old.homelab.example/realms/home", "subject-moved", DateTimeOffset.UtcNow));
+        using var admin = await _oauth.SignedInClientAsync();
+
+        var account = await admin.GetFromJsonAsync<JsonElement>($"/api/v1/accounts/{id}", Token);
+
+        account.GetProperty("identity").GetProperty("current").GetBoolean().Should().BeFalse("the page tells the administrator to link again");
+        using var response = await _oauth.CreateClient().SendAsync(Rpc("tools/list", null, Jwt("subject-moved")), Token);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden, "a link made elsewhere opens nothing here");
+    }
+
+    [Fact]
+    public async Task should_not_call_a_link_foreign_when_oauth_is_off()
+    {
+        using var admin = await _off.SignedInClientAsync();
+        var id = await Callers.CreateAsync(admin, new { name = Callers.Unique("linked"), kind = "User", role = "Reader", password = Callers.Password });
+        _off.Services.GetRequiredService<Mnemarr.Core.Accounts.IAccountIdentityStore>()
+            .Link(id, new Mnemarr.Core.Accounts.AccountIdentity("https://idp.homelab.example/realms/home", "subject-off", DateTimeOffset.UtcNow));
+
+        var account = await admin.GetFromJsonAsync<JsonElement>($"/api/v1/accounts/{id}", Token);
+
+        account.GetProperty("identity").GetProperty("current").GetBoolean().Should().BeTrue("there is no provider to compare with, and the link waits");
     }
 
     [Fact]
