@@ -23,6 +23,8 @@ public static class SourceKinds
         new(SourceKind.ApplicationDocs, Min: 0, Max: null, SourceMode.ReadOnly, NotesWritable: false),
         // The conversations are written by Mnemarr from what the collectors send: the source is created by Mnemarr, and nobody edits a conversation by hand.
         new(SourceKind.Conversations, Min: 0, Max: 1, SourceMode.ReadOnly, NotesWritable: false, Declarable: false),
+        // The ideas vault is where people and the chat keep ideas: at most one, and open for writing from the start (ADR 0052). The consolidation never writes in it.
+        new(SourceKind.Ideas, Min: 0, Max: 1, SourceMode.ReadWrite),
     ];
 
     public static SourceKindRule Of(SourceKind kind) => All.Single(rule => rule.Kind == kind);
