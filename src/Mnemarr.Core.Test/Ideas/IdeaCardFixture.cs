@@ -98,6 +98,9 @@ public sealed class IdeaCardFixture
     [Theory]
     [InlineData("Avalanche simulator (WebGL)", "avalanche-simulator-webgl")]
     [InlineData("Revue de maîtrise d'ouvrage", "revue-de-maitrise-d-ouvrage")]
+    [InlineData("GPS randonnée simplifié", "gps-randonnee-simplifie")]
+    [InlineData("Straße, œuvre, Łódź, año", "strasse-oeuvre-lodz-ano")]
+    [InlineData("日本語", "idea")]
     [InlineData("!!!", "idea")]
     public void should_make_a_slug_from_a_title(string title, string slug) => IdeaService.SlugOf(title).Should().Be(slug);
 

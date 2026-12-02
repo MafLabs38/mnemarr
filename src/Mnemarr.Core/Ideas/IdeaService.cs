@@ -224,19 +224,46 @@ public sealed partial class IdeaService
             : throw new RejectedException(Problem.Invalid, "A file of an idea is a Markdown file at the root of its folder (letters, digits, spaces, dots, hyphens, ending in .md), and never idea.md: the card is changed with the idea.");
     }
 
-    /// <summary>The slug of a title: lower case, letters and digits, hyphens between, at most 64 characters.</summary>
+    /// <summary>The slug of a title: lower case, letters and digits, hyphens between, at most 64 characters. Accents are folded by a table, not by Unicode normalisation, which the image does not have (it runs without ICU).</summary>
     public static string SlugOf(string title)
     {
-        var decomposed = title.Normalize(NormalizationForm.FormD);
         var plain = new StringBuilder();
-        foreach (var c in decomposed.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark))
+        foreach (var c in title.ToLowerInvariant())
         {
-            plain.Append(char.IsAsciiLetterOrDigit(c) ? char.ToLowerInvariant(c) : '-');
+            plain.Append(Fold(c));
         }
 
         var slug = Regex.Replace(plain.ToString(), "-{2,}", "-", RegexOptions.None, TimeSpan.FromSeconds(1)).Trim('-');
         slug = slug.Length > MaxSlug ? slug[..MaxSlug].Trim('-') : slug;
         return slug.Length == 0 ? "idea" : slug;
+    }
+
+    private const string Latin = "àáâãäåāăąa|çćčc|èéêëēėęěe|ìíîïīi|ñńn|òóôõöøōo|ùúûüūůu|ýÿy|šśs|žźżz|łl|đðd";
+
+    private static readonly Dictionary<char, string> Folds = BuildFolds();
+
+    private static Dictionary<char, string> BuildFolds()
+    {
+        var folds = new Dictionary<char, string> { ['ß'] = "ss", ['æ'] = "ae", ['œ'] = "oe" };
+        foreach (var group in Latin.Split('|'))
+        {
+            foreach (var letter in group[..^1])
+            {
+                folds[letter] = group[^1].ToString();
+            }
+        }
+
+        return folds;
+    }
+
+    private static string Fold(char c)
+    {
+        if (char.IsAsciiLetterOrDigit(c))
+        {
+            return c.ToString();
+        }
+
+        return Folds.TryGetValue(c, out var folded) ? folded : "-";
     }
 
     private static string FreeSlug(string folder, string slug)
