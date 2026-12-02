@@ -191,10 +191,9 @@ public sealed class IdeaServiceFixture : IDisposable
     [InlineData("Upper")]
     [InlineData("a/b")]
     [InlineData("")]
-    public async Task should_treat_a_slug_that_is_not_one_as_no_idea_at_all(string slug)
+    public void should_treat_a_slug_that_is_not_one_as_no_idea_at_all(string slug)
     {
         Vault();
-        await Task.CompletedTask;
 
         _ideas.Invoking(i => i.Get(SourceScope.All, slug, mayWrite: true)).Should().Throw<RejectedException>().Which.Problem.Should().Be(Problem.NotFound);
     }
@@ -248,6 +247,34 @@ public sealed class IdeaServiceFixture : IDisposable
 
         await link.Should().ThrowAsync<RejectedException>();
         await pitch.Should().ThrowAsync<RejectedException>();
+    }
+
+    [Fact]
+    public async Task should_keep_the_status_a_person_wrote_when_something_else_changes_and_say_where_it_came_from_when_one_is_chosen()
+    {
+        var vault = Vault();
+        Directory.CreateDirectory(Path.Combine(vault.Path, "stuck"));
+        File.WriteAllText(Path.Combine(vault.Path, "stuck", "idea.md"), "---\ntitle: Stuck\nstatus: blocked\n---\nText\n");
+
+        await _ideas.UpdateAsync(Alice, "stuck", new IdeaChange(Pitch: "A pitch"), null, Token);
+        var untouched = Card(vault, "stuck");
+        await _ideas.UpdateAsync(Alice, "stuck", new IdeaChange(Status: IdeaStatus.Exploring), null, Token);
+
+        untouched.Should().Contain("status: blocked").And.NotContain("→");
+        Card(vault, "stuck").Should().Contain("status: exploring").And.Contain("blocked → exploring");
+    }
+
+    [Fact]
+    public async Task should_not_read_an_idea_whose_folder_is_a_link_to_a_folder_elsewhere()
+    {
+        var vault = Vault();
+        var outside = _workspace.Folder("elsewhere-folder");
+        File.WriteAllText(Path.Combine(outside, "idea.md"), "---\ntitle: Secret\n---\nnot in the vault");
+        File.CreateSymbolicLink(Path.Combine(vault.Path, "linked-folder"), outside);
+        await _ideas.CreateAsync(Alice, new NewIdea("Real"), Token);
+
+        _ideas.List(SourceScope.All).Select(i => i.Title).Should().Equal("Real");
+        _ideas.Invoking(i => i.Get(SourceScope.All, "linked-folder", mayWrite: true)).Should().Throw<RejectedException>().Which.Problem.Should().Be(Problem.NotFound);
     }
 
     [Fact]

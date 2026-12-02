@@ -2,7 +2,7 @@
 
 - **Status**: proposed (accepted when the pull request that carries it is merged)
 - **Date**: 2026-12-02
-- **Spec**: D-72; adds a kind of source to D-39 ([0019](0019-sources-are-declared-through-the-api-and-scanned-into-a-searchable-index.md)); a change to the chat's policy (D-55, [0035](0035-the-chat-is-a-panel-a-proxy-and-a-runner-with-adapters-for-any-model.md))
+- **Spec**: D-72; adds a kind of source to D-39 ([0019](0019-sources-are-declared-through-the-api-and-scanned-into-a-searchable-index.md)); refines D-35 for this kind (open for writing by default); a change to the chat's policy (D-55, [0035](0035-the-chat-is-a-panel-a-proxy-and-a-runner-with-adapters-for-any-model.md))
 
 ## Context
 
@@ -15,7 +15,7 @@ conventions each time.
 
 ## Decision
 
-1. **A new kind of source, `Ideas`: the ideas vault.** At most one per installation, declared like the others (API, interface, the configuration document's `ideas` section, ADR 0020), always open for writing;
+1. **A new kind of source, `Ideas`: the ideas vault.** At most one per installation, declared like the others (API, interface, the configuration document's `ideas` section, ADR 0020), **open for writing by default** (D-35 makes every other kind read-only until an operator turns writing on; the ideas vault is where people and the chat write, so it starts open, and `mode: ReadOnly` turns it off);
    a Git checkout commits and pushes what is written (ADR 0023), which is the recommended setup: every change can be taken back. The consolidation never writes there (it writes the memory vault).
    Its notes are indexed and searched like any note, with the kind `Ideas`.
 2. **An idea is a folder.** `<slug>/idea.md` is the card; any other Markdown file of the folder belongs to the idea (a draft specification, research, questions), as many as needed, browsed in the notes reader's
@@ -63,7 +63,7 @@ conventions each time.
 ## Consequences
 
 - Capturing an idea is one sentence to the chat, from a phone with the dictation ([ADR 0047](0047-the-chat-takes-dictation-through-a-swappable-transcriber.md)); looking at them is one page.
-- A chat writes in the ideas vault on its own initiative, and could overwrite a file of an idea without asking: the history of a Git ideas vault takes it back, and an ideas vault that is not a Git checkout is warned about on the Settings page.
+- A chat writes in the ideas vault on its own initiative, and could overwrite a file of an idea without asking: the history of a Git ideas vault takes it back. A warning on the Settings page for an ideas vault that is not a Git checkout is a later step: until then the user guide recommends Git, and a removed idea of a plain folder is kept in its hidden trash folder.
 - The notes of the first, hand-made incubator (in the memory vault) are moved into the ideas vault when it exists.
 - A later step, not now: Mnemarr noticing an idea in a conversation and proposing it in an "unsorted" list; Orchestrarr turning a `ready` idea into a repository.
 

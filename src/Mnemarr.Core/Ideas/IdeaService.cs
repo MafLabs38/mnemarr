@@ -76,7 +76,7 @@ public sealed partial class IdeaService
         foreach (var directory in Directory.EnumerateDirectories(folder).Where(d => !Path.GetFileName(d).StartsWith('.')).Take(MaxIdeas))
         {
             var slug = Path.GetFileName(directory);
-            if (!SlugRule().IsMatch(slug) || ReadCard(directory, slug) is not var (card, _))
+            if (!SlugRule().IsMatch(slug) || ReadCard(folder, directory, slug) is not var (card, _))
             {
                 continue;
             }
@@ -92,7 +92,7 @@ public sealed partial class IdeaService
     {
         var (source, folder) = Vault(scope);
         var directory = IdeaFolder(folder, slug);
-        if (ReadCard(directory, slug) is not var (card, version))
+        if (ReadCard(folder, directory, slug) is not var (card, version))
         {
             throw NoSuchIdea();
         }
@@ -120,7 +120,7 @@ public sealed partial class IdeaService
     public async Task<IdeaDetail> UpdateAsync(NoteActor actor, string slug, IdeaChange change, string? expectedVersion, CancellationToken cancellationToken)
     {
         var (source, folder) = Vault(actor.Scope);
-        if (ReadCard(IdeaFolder(folder, slug), slug) is not var (card, version))
+        if (ReadCard(folder, IdeaFolder(folder, slug), slug) is not var (card, version))
         {
             throw NoSuchIdea();
         }
@@ -128,9 +128,9 @@ public sealed partial class IdeaService
         var today = Today();
         var body = change.Summary is null ? card.Body : IdeaCard.WithSummary(card.Body, Body(change.Summary));
         var status = change.Status ?? card.Status;
-        if (status != card.Status)
+        if (change.Status is { } chosen && (card.UnknownStatus is not null || chosen != card.Status))
         {
-            body = IdeaCard.WithHistory(body, $"- {Day(today)}: {IdeaStatuses.NameOf(card.Status)} → {IdeaStatuses.NameOf(status)}");
+            body = IdeaCard.WithHistory(body, $"- {Day(today)}: {card.UnknownStatus ?? IdeaStatuses.NameOf(card.Status)} → {IdeaStatuses.NameOf(chosen)}");
         }
 
         var next = new IdeaCard(
@@ -145,6 +145,7 @@ public sealed partial class IdeaService
             body)
         {
             Other = card.Other,
+            UnknownStatus = change.Status is null ? card.UnknownStatus : null,
         };
         await _writer.UpdateAsync(actor, source.Id, $"{slug}/{CardName}", next.Render(), expectedVersion ?? version, cancellationToken);
         return Get(actor.Scope, slug, mayWrite: true);
@@ -156,7 +157,7 @@ public sealed partial class IdeaService
         var (source, folder) = Vault(actor.Scope);
         var directory = IdeaFolder(folder, slug);
         var file = FileName(name);
-        if (ReadCard(directory, slug) is null)
+        if (ReadCard(folder, directory, slug) is null)
         {
             throw NoSuchIdea();
         }
@@ -188,7 +189,7 @@ public sealed partial class IdeaService
     {
         var (source, folder) = Vault(actor.Scope);
         var directory = IdeaFolder(folder, slug);
-        if (ReadCard(directory, slug) is null)
+        if (ReadCard(folder, directory, slug) is null)
         {
             throw NoSuchIdea();
         }
@@ -218,11 +219,12 @@ public sealed partial class IdeaService
     private static string IdeaFolder(string vault, string slug) =>
         slug.Length <= MaxSlug && SlugRule().IsMatch(slug) ? Path.Combine(vault, slug) : throw NoSuchIdea();
 
-    private static (IdeaCard Card, string Version)? ReadCard(string directory, string slug)
+    /// <summary>The card of an idea, or null: a card that is a link, or in a folder that is one, is not read (D-42: a source never goes through a link, and the vault of a Git source can hold one).</summary>
+    private static (IdeaCard Card, string Version)? ReadCard(string vault, string directory, string slug)
     {
         var file = Path.Combine(directory, CardName);
         var info = new FileInfo(file);
-        if (!info.Exists || info.Length > MaxCardBytes || info.LinkTarget is not null)
+        if (!info.Exists || info.Length > MaxCardBytes || SourcePaths.CrossesLink(file, vault))
         {
             return null;
         }

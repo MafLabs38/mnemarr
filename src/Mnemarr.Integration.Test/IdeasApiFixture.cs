@@ -99,7 +99,7 @@ public sealed class IdeasApiFixture : IClassFixture<McpWriteFactory>
         stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
         badStatus.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        traversal.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.BadRequest);
+        traversal.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -140,6 +140,25 @@ public sealed class IdeasApiFixture : IClassFixture<McpWriteFactory>
         read.GetProperty("canWrite").GetBoolean().Should().BeFalse();
         write.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         hidden.GetProperty("vault").GetBoolean().Should().BeFalse("a key that cannot reach the ideas vault does not see it");
+    }
+
+    [Fact]
+    public async Task should_answer_a_key_scoped_to_another_source_as_if_there_were_no_ideas_vault_for_every_call_and_tool()
+    {
+        await VaultAsync();
+        using var admin = await _factory.SignedInClientAsync();
+        var slug = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/ideas", new { title = "Out of reach" }, Token))).GetProperty("slug").GetString();
+        using var scoped = await KeyAsync("Assistant", Guid.NewGuid());
+
+        var read = await scoped.GetAsync($"/api/v1/ideas/{slug}", Token);
+        var change = await scoped.PatchAsJsonAsync($"/api/v1/ideas/{slug}", new { version = "x", pitch = "no" }, Token);
+        var remove = await scoped.DeleteAsync($"/api/v1/ideas/{slug}", Token);
+        var file = await scoped.PutAsJsonAsync($"/api/v1/ideas/{slug}/files/spec.md", new { content = "no" }, Token);
+        var create = await scoped.PostAsJsonAsync("/api/v1/ideas", new { title = "No" }, Token);
+        var tool = await ToolAsync(scoped, "create_idea", new { title = "No" });
+
+        new[] { read, change, remove, file, create }.Select(r => r.StatusCode).Should().AllBeEquivalentTo(HttpStatusCode.NotFound);
+        tool.ToJsonString().Should().Contain("no ideas vault");
     }
 
     [Fact]

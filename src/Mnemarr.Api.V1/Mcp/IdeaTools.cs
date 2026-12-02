@@ -35,10 +35,10 @@ public sealed class IdeaTools
         [Description("Include the ideas that are done or dropped.")] bool? include_closed = null)
     {
         var scope = _callers.Current.Scope;
-        return McpTools.Reject(() => (object)new
+        return McpTools.Reject(() =>
         {
-            ideas = _ideas.List(scope, theme, IdeaStatusWords.Parse(status), include_closed == true).Select(IdeaSummaryResource.From).ToList(),
-            themes = _ideas.Themes(scope),
+            var (ideas, themes) = _ideas.Listing(scope, theme, IdeaStatusWords.Parse(status), include_closed == true);
+            return (object)new { ideas = ideas.Select(IdeaSummaryResource.From).ToList(), themes };
         });
     }
 

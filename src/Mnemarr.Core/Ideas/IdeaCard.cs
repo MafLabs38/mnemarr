@@ -34,6 +34,18 @@ public sealed record IdeaCard(
     /// <summary>The keys of the front matter that are not the ones above, as the person wrote them.</summary>
     public IReadOnlyDictionary<string, object?> Other { get; init; } = new Dictionary<string, object?>();
 
+    /// <summary>A status the person wrote that is not one of the list (<c>blocked</c>): kept as written until a status is chosen, so that changing something else does not rewrite it as <c>idea</c>. <see cref="Status"/> reads as <c>idea</c> meanwhile.</summary>
+    public string? UnknownStatus { get; init; }
+
+    private const string TitleKey = "title";
+    private const string PitchKey = "pitch";
+    private const string ThemeKey = "theme";
+    private const string StatusKey = "status";
+    private const string NextKey = "next";
+    private const string LinksKey = "links";
+
+    private static readonly HashSet<string> Known = new([TitleKey, PitchKey, ThemeKey, StatusKey, NextKey, "created", "updated", LinksKey], StringComparer.Ordinal);
+
     /// <summary>The text before the first heading of the body.</summary>
     public string Summary => SummaryOf(Body);
 
@@ -110,30 +122,66 @@ public sealed record IdeaCard(
     {
         var (front, body) = Split(text);
         var values = front is null ? new Dictionary<string, object?>() : ReadFront(front);
-        string Text(string key) => values.Remove(key, out var value) ? Clean(value?.ToString()) : string.Empty;
-        var title = Text("title");
-        var pitch = Text("pitch");
-        var theme = Text("theme");
-        var next = Text("next");
-        var status = IdeaStatuses.TryParse(Text("status"), out var parsed) ? parsed : IdeaStatus.Idea;
+        // A value that is not a scalar (a list or a map where text was expected) is not read as text and is kept with the other keys, as written.
+        string Text(string key)
+        {
+            if (values.TryGetValue(key, out var value) && value is not (null or List<object> or Dictionary<object, object>))
+            {
+                values.Remove(key);
+                return Clean(value.ToString());
+            }
+
+            return string.Empty;
+        }
+
+        var title = Text(TitleKey);
+        var pitch = Text(PitchKey);
+        var theme = Text(ThemeKey);
+        var next = Text(NextKey);
+        var statusText = Text(StatusKey);
+        var status = IdeaStatuses.TryParse(statusText, out var parsed) ? parsed : IdeaStatus.Idea;
         var created = Date(Text("created"));
         var updated = Date(Text("updated"));
-        var links = values.Remove("links", out var raw) && raw is List<object> list ? list.Select(item => Clean(item?.ToString())).Where(l => l.Length > 0).ToList() : [];
+        var links = ReadLinks(values);
         return new IdeaCard(title.Length == 0 ? slug : title, pitch, theme, status, next, created ?? updated ?? default, updated ?? created ?? default, links, body.Trim('\r', '\n'))
         {
             Other = values,
+            UnknownStatus = statusText.Length > 0 && !IdeaStatuses.TryParse(statusText, out _) ? statusText : null,
         };
+    }
+
+    /// <summary>One address as text, or a list of them: both are what a person might write.</summary>
+    private static List<string> ReadLinks(Dictionary<string, object?> values)
+    {
+        if (!values.TryGetValue(LinksKey, out var raw))
+        {
+            return [];
+        }
+
+        if (raw is List<object> list)
+        {
+            values.Remove(LinksKey);
+            return [.. list.Select(item => Clean(item?.ToString())).Where(l => l.Length > 0)];
+        }
+
+        if (raw is string single)
+        {
+            values.Remove(LinksKey);
+            return Clean(single).Length > 0 ? [Clean(single)] : [];
+        }
+
+        return [];
     }
 
     /// <summary>The file: the front matter, then the body.</summary>
     public string Render()
     {
         var text = new StringBuilder("---\n");
-        Line(text, "title", Title);
-        Line(text, "pitch", Pitch);
-        Line(text, "theme", Theme);
-        Line(text, "status", IdeaStatuses.NameOf(Status));
-        Line(text, "next", Next);
+        Line(text, TitleKey, Title);
+        Line(text, PitchKey, Pitch);
+        Line(text, ThemeKey, Theme);
+        Line(text, StatusKey, UnknownStatus ?? IdeaStatuses.NameOf(Status));
+        Line(text, NextKey, Next);
         text.Append("created: ").Append(Created.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append('\n');
         text.Append("updated: ").Append(Updated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append('\n');
         if (Links.Count > 0)
@@ -141,9 +189,11 @@ public sealed record IdeaCard(
             text.Append("links: [ ").AppendJoin(", ", Links.Select(Quote)).Append(" ]\n");
         }
 
-        if (Other.Count > 0)
+        // A key that the card writes itself is never written twice, whatever a hand-edited value of it was.
+        var other = Other.Where(pair => pair.Key != LinksKey || Links.Count == 0).Where(pair => !Known.Contains(pair.Key) || !IsWritten(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+        if (other.Count > 0)
         {
-            text.Append(Writer.Serialize(Other));
+            text.Append(Writer.Serialize(other));
         }
 
         text.Append("---\n");
@@ -155,11 +205,21 @@ public sealed record IdeaCard(
         return text.ToString();
     }
 
+    private bool IsWritten(string key) => key switch
+    {
+        TitleKey or StatusKey or "created" or "updated" => true,
+        PitchKey => Pitch.Length > 0,
+        ThemeKey => Theme.Length > 0,
+        NextKey => Next.Length > 0,
+        LinksKey => Links.Count > 0,
+        _ => false,
+    };
+
     private static readonly ISerializer Writer = new SerializerBuilder().Build();
 
     private static void Line(StringBuilder text, string key, string value)
     {
-        if (value.Length > 0 || key is "title" or "status")
+        if (value.Length > 0 || key is TitleKey or StatusKey)
         {
             text.Append(key).Append(": ").Append(NeedsQuotes(value) ? Quote(value) : value).Append('\n');
         }

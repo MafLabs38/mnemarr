@@ -197,8 +197,9 @@ export default function IdeaPage() {
         {history.length > 0 && (
           <Card title={translate('IdeaHistory')}>
             <ul className={styles.history}>
-              {history.map((line) => (
-                <li key={line}>{line}</li>
+              {history.map((line, index) => (
+                // The same dated line can be there twice (a move and its undo on one day): the position is what tells them apart.
+                <li key={`${index}-${line}`}>{line}</li>
               ))}
             </ul>
           </Card>

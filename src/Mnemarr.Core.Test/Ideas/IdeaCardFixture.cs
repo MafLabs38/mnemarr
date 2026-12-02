@@ -56,6 +56,29 @@ public sealed class IdeaCardFixture
     }
 
     [Fact]
+    public void should_keep_a_status_that_is_not_in_the_list_as_it_was_written_until_one_is_chosen()
+    {
+        var card = IdeaCard.Parse("---\ntitle: Idea\nstatus: blocked\n---\nText", "idea");
+
+        card.Status.Should().Be(IdeaStatus.Idea);
+        card.UnknownStatus.Should().Be("blocked");
+        card.Render().Should().Contain("status: blocked");
+        (card with { UnknownStatus = null, Status = IdeaStatus.Ready }).Render().Should().Contain("status: ready").And.NotContain("blocked");
+    }
+
+    [Fact]
+    public void should_read_one_address_written_as_text_and_keep_a_value_that_is_not_text_without_writing_a_key_twice()
+    {
+        var card = IdeaCard.Parse("---\ntitle:\n  - not\n  - text\nlinks: https://example.org/one\n---\nText", "the-slug");
+
+        card.Title.Should().Be("the-slug", "a title that is a list is not a title");
+        card.Links.Should().Equal("https://example.org/one");
+        var written = card.Render();
+        written.Split('\n').Count(line => line.StartsWith("title:", StringComparison.Ordinal)).Should().Be(1, "the card writes its title and the person's list is not written next to it");
+        IdeaCard.Parse(written, "the-slug").Title.Should().Be("the-slug");
+    }
+
+    [Fact]
     public void should_make_a_field_one_line()
     {
         var card = IdeaCard.Parse("---\ntitle: \"Two\\nlines   here\"\n---\n", "s");
