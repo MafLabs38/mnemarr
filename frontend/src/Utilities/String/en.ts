@@ -92,6 +92,16 @@ const en = {
   NewKeyWarning: 'The key {name} was created. Copy it now: it is shown only once and cannot be read again.',
   NewPassword: 'New password',
   NewPasswordFor: 'New password for {name}',
+  AssistantSignIn: 'Assistant sign-in',
+  AssistantSignInOf: 'Assistant sign-in of {name}',
+  IdentitySubject: 'Subject of the identity provider',
+  IdentityHelp:
+    'The subject is the text that the identity provider gives this person. A token that carries it opens the MCP endpoint as this account, with its role. The Recent activity below shows the subject of a token that reached Mnemarr and was refused.',
+  IdentityLinked: 'Linked to {subject}',
+  IdentityOtherProvider:
+    'Linked to {subject} at another identity provider: it no longer opens anything. Unlink it and link again.',
+  Link: 'Link',
+  Unlink: 'Unlink',
   NoKeys: 'There is no key yet.',
   PasswordChanged: 'Your password was changed.',
   Prefix: 'Starts with',

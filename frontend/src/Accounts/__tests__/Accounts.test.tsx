@@ -43,6 +43,20 @@ const roles: RoleItem[] = [
 const accounts: AccountItem[] = [
   { id: 'a1', name: 'admin', kind: 'User', role: 'Admin', enabled: true, createdAt: '2026-11-03T09:00:00Z' },
   { id: 'r2', name: 'alice', kind: 'User', role: 'Reader', enabled: true, createdAt: '2026-11-03T09:00:00Z' },
+  {
+    id: 'o4',
+    name: 'olivia',
+    kind: 'User',
+    role: 'Operator',
+    enabled: true,
+    createdAt: '2026-11-03T09:00:00Z',
+    identity: {
+      issuer: 'https://idp.example/realms/home',
+      subject: 'subject-of-olivia',
+      linkedAt: '2026-12-02T09:00:00Z',
+      current: true,
+    },
+  },
   { id: 's3', name: 'laptop', kind: 'Service', role: 'Collector', enabled: false, createdAt: '2026-11-03T09:00:00Z' },
 ];
 
@@ -292,6 +306,81 @@ describe('Accounts', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByLabelText('New password for alice')).not.toBeInTheDocument();
+  });
+
+  it('links a person to the subject of the identity provider, and has no such button for a service', async () => {
+    const fetchMock = server();
+    renderWithProviders(<Accounts />);
+    const alice = rowOf(await screen.findByRole('rowheader', { name: 'alice' }));
+    const laptop = rowOf(screen.getByRole('rowheader', { name: 'laptop' }));
+    expect(within(laptop).queryByRole('button', { name: 'Assistant sign-in of laptop' })).not.toBeInTheDocument();
+
+    await userEvent.click(within(alice).getByRole('button', { name: 'Assistant sign-in of alice' }));
+    await userEvent.type(screen.getByLabelText('Subject of the identity provider'), 'subject-of-alice');
+    await userEvent.click(screen.getByRole('button', { name: 'Link' }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/accounts/r2/identity',
+        expect.objectContaining({ method: 'PUT' }),
+      ),
+    );
+    expect(sentBody(findCall(fetchMock, ([url]) => url === '/api/v1/accounts/r2/identity'))).toEqual({
+      subject: 'subject-of-alice',
+    });
+    await waitFor(() => expect(screen.queryByLabelText('Subject of the identity provider')).not.toBeInTheDocument());
+  });
+
+  it('shows the subject that a person is linked to, and lets it go', async () => {
+    const fetchMock = server();
+    renderWithProviders(<Accounts />);
+    const olivia = rowOf(await screen.findByRole('rowheader', { name: 'olivia' }));
+
+    await userEvent.click(within(olivia).getByRole('button', { name: 'Assistant sign-in of olivia' }));
+    expect(screen.getByText('Linked to subject-of-olivia')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Unlink' }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/accounts/o4/identity',
+        expect.objectContaining({ method: 'DELETE' }),
+      ),
+    );
+    await waitFor(() => expect(screen.queryByText('Linked to subject-of-olivia')).not.toBeInTheDocument());
+  });
+
+  it('says that a link made at another identity provider opens nothing any more', async () => {
+    const moved = accounts.map((account) =>
+      account.id === 'o4' && account.identity
+        ? { ...account, identity: { ...account.identity, current: false } }
+        : account,
+    );
+    server((method, path) => (method === 'GET' && path === '/accounts' ? { body: moved } : undefined));
+    renderWithProviders(<Accounts />);
+    const olivia = rowOf(await screen.findByRole('rowheader', { name: 'olivia' }));
+
+    await userEvent.click(within(olivia).getByRole('button', { name: 'Assistant sign-in of olivia' }));
+
+    expect(screen.getByText(/at another identity provider: it no longer opens anything/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlink' })).toBeInTheDocument();
+  });
+
+  it('shows why a subject was refused, and lets the form be given up', async () => {
+    server((method, path) =>
+      method === 'PUT' && path.endsWith('/identity')
+        ? { status: 409, body: { title: 'OAuth is off on this Mnemarr.' } }
+        : undefined,
+    );
+    renderWithProviders(<Accounts />);
+    const alice = rowOf(await screen.findByRole('rowheader', { name: 'alice' }));
+
+    await userEvent.click(within(alice).getByRole('button', { name: 'Assistant sign-in of alice' }));
+    await userEvent.type(screen.getByLabelText('Subject of the identity provider'), 'subject-of-alice');
+    await userEvent.click(screen.getByRole('button', { name: 'Link' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('OAuth is off on this Mnemarr.');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByLabelText('Subject of the identity provider')).not.toBeInTheDocument();
   });
 
   it('creates a user with a password, then empties the form', async () => {

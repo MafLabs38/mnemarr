@@ -6,11 +6,20 @@ using Mnemarr.Core.Audit;
 
 namespace Mnemarr.Api.V1.Accounts;
 
-public sealed record AccountResource(Guid Id, string Name, string Kind, string Role, bool Enabled, DateTimeOffset CreatedAt)
+public sealed record AccountResource(Guid Id, string Name, string Kind, string Role, bool Enabled, DateTimeOffset CreatedAt, AccountIdentityResource? Identity = null)
 {
-    public static AccountResource From(Account account) =>
-        new(account.Id, account.Name, account.Kind.ToString(), account.Role, account.Enabled, account.CreatedAt);
+    public static AccountResource From(Account account, AccountIdentity? identity, bool current) =>
+        new(account.Id, account.Name, account.Kind.ToString(), account.Role, account.Enabled, account.CreatedAt, identity is null ? null : AccountIdentityResource.From(identity, current));
 }
+
+/// <summary>Who a person is at the identity provider of the MCP endpoint (ADR 0051): the issuer and the subject of the tokens an assistant of claude.ai presents, and since when.</summary>
+public sealed record AccountIdentityResource(string Issuer, string Subject, DateTimeOffset LinkedAt, bool Current)
+{
+    /// <summary><paramref name="current"/>: the link was made at the identity provider that is configured now (otherwise it opens nothing, and the page says to link again).</summary>
+    public static AccountIdentityResource From(AccountIdentity identity, bool current) => new(identity.Issuer, identity.Subject, identity.LinkedAt, current);
+}
+
+public sealed record LinkIdentityRequest(string Subject);
 
 public sealed record RoleResource(string Name, string Description, IReadOnlyList<string> Permissions, bool ForUsers, bool ForServices)
 {

@@ -56,9 +56,11 @@ public static class McpServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Maps the endpoint: it takes a key or a session like the REST API, and what each tool may do is decided per tool (<see cref="McpAccess"/>).</summary>
-    public static IEndpointConventionBuilder MapMnemarrMcp(this IEndpointRouteBuilder app) =>
-        app.MapMcp(Path).RequireAuthorization().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxRequestBytes));
+    /// <summary>
+    /// Maps the endpoint: it takes a key, a session or, when OAuth is on, a token, as the policy says, and what each tool may do is decided per tool (<see cref="McpAccess"/>).
+    /// </summary>
+    public static IEndpointConventionBuilder MapMnemarrMcp(this IEndpointRouteBuilder app, string policy) =>
+        app.MapMcp(Path).RequireAuthorization(policy).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxRequestBytes));
 
     internal static McpServerToolCreateOptions ToolOptions(IServiceProvider services) => new() { Services = services, SerializerOptions = ResponseJson };
 

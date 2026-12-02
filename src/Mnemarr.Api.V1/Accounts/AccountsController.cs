@@ -14,11 +14,13 @@ public sealed class AccountsController : ControllerBase
 {
     private readonly IAccountStore _store;
     private readonly AccountService _accounts;
+    private readonly AccountIdentityService _identities;
 
-    public AccountsController(IAccountStore store, AccountService accounts)
+    public AccountsController(IAccountStore store, AccountService accounts, AccountIdentityService identities)
     {
         _store = store;
         _accounts = accounts;
+        _identities = identities;
     }
 
     private string Actor => User.ActorName();
@@ -27,13 +29,20 @@ public sealed class AccountsController : ControllerBase
     public IReadOnlyList<RoleResource> GetRoles() => [.. Roles.All.Where(role => !role.System).Select(RoleResource.From)];
 
     [HttpGet("accounts")]
-    public IReadOnlyList<AccountResource> GetAccounts() => [.. _store.List().Where(account => !account.IsSystem).Select(AccountResource.From)];
+    public IReadOnlyList<AccountResource> GetAccounts()
+    {
+        var identities = _identities.All();
+        return [.. _store.List().Where(account => !account.IsSystem).Select(account => Resource(account, identities.GetValueOrDefault(account.Id)))];
+    }
 
     [HttpGet("accounts/{id:guid}")]
     [ProducesResponseType<AccountResource>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public ActionResult<AccountResource> GetAccount(Guid id) =>
-        _store.Get(id) is { IsSystem: false } account ? AccountResource.From(account) : NotFound();
+        _store.Get(id) is { IsSystem: false } account ? Resource(account, _identities.Get(id)) : NotFound();
+
+    /// <summary>An account with the identity it is linked to, and whether that link was made at the identity provider that is configured now.</summary>
+    private AccountResource Resource(Account account, AccountIdentity? identity) => AccountResource.From(account, identity, identity is null || _identities.IsCurrent(identity));
 
     [HttpPost("accounts")]
     [ProducesResponseType<AccountResource>(StatusCodes.Status201Created)]
@@ -45,12 +54,26 @@ public sealed class AccountsController : ControllerBase
         }
 
         var account = _accounts.Create(request.Name, kind, request.Role, request.Password, Actor);
-        return CreatedAtAction(nameof(GetAccount), new { id = account.Id }, AccountResource.From(account));
+        return CreatedAtAction(nameof(GetAccount), new { id = account.Id }, Resource(account, null));
     }
 
     [HttpPut("accounts/{id:guid}")]
     public ActionResult<AccountResource> UpdateAccount(Guid id, UpdateAccountRequest request) =>
-        AccountResource.From(_accounts.Update(id, request.Role, request.Enabled, Actor));
+        Resource(_accounts.Update(id, request.Role, request.Enabled, Actor), _identities.Get(id));
+
+    /// <summary>Links a person's account to the subject of the tokens of the identity provider of the MCP endpoint: a token with that subject then acts as the account (ADR 0051).</summary>
+    [HttpPut("accounts/{id:guid}/identity")]
+    [ProducesResponseType<AccountIdentityResource>(StatusCodes.Status200OK)]
+    public ActionResult<AccountIdentityResource> LinkIdentity(Guid id, LinkIdentityRequest request) =>
+        AccountIdentityResource.From(_identities.Link(id, request.Subject, Actor), current: true);
+
+    [HttpDelete("accounts/{id:guid}/identity")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public IActionResult UnlinkIdentity(Guid id)
+    {
+        _identities.Unlink(id, Actor);
+        return NoContent();
+    }
 
     [HttpPut("accounts/{id:guid}/password")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

@@ -49,7 +49,7 @@ public sealed class AccountsApiFixture : IClassFixture<MnemarrFactory>, IAsyncLi
     {
         var account = await CreateAsync("User", "Reader", "a long enough password");
 
-        account.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("id", "name", "kind", "role", "enabled", "createdAt");
+        account.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("id", "name", "kind", "role", "enabled", "createdAt", "identity");
         var fetched = await _admin.GetFromJsonAsync<JsonElement>($"/api/v1/accounts/{account.GetProperty("id").GetGuid()}", Token);
         fetched.GetProperty("role").GetString().Should().Be("Reader");
         (await _admin.GetFromJsonAsync<JsonElement>("/api/v1/accounts", Token)).EnumerateArray().Select(a => a.GetProperty("name").GetString())

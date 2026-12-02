@@ -976,3 +976,36 @@ public sealed class FakeTranscriber : Mnemarr.Core.Transcription.ITranscriber
             : Mnemarr.Core.Transcription.TranscriptionResult.Done("Put this idea in the incubator.", 2);
     }
 }
+
+/// <summary>
+/// An application with OAuth on its MCP endpoint (ADR 0051), trusting the tokens that this fake identity provider signs: the tests are the identity provider, so its configuration (the issuer, the keys) is given and never
+/// fetched.
+/// </summary>
+public sealed class McpOAuthFactory : MnemarrFactoryBase
+{
+    public const string Issuer = "https://idp.homelab.example/realms/home";
+    public const string Resource = "https://mnemarr.homelab.example/mcp";
+
+    public McpOAuthFactory()
+        : base(createFolder: true)
+    {
+    }
+
+    /// <summary>The identity provider's signing key.</summary>
+    public Microsoft.IdentityModel.Tokens.RsaSecurityKey SigningKey { get; } = new(System.Security.Cryptography.RSA.Create(2048)) { KeyId = "idp-key" };
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.UseSetting("Mcp:OAuth:Authority", Issuer);
+        builder.UseSetting("Mcp:OAuth:Resource", Resource);
+        builder.ConfigureTestServices(services => services.PostConfigure<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>(Mnemarr.Host.Security.McpOAuth.TokenScheme, jwt =>
+        {
+            var configuration = new Microsoft.IdentityModel.Protocols.OpenIdConnect.OpenIdConnectConfiguration { Issuer = Issuer };
+            configuration.SigningKeys.Add(SigningKey);
+            jwt.Configuration = configuration;
+            jwt.ConfigurationManager = new Microsoft.IdentityModel.Protocols.StaticConfigurationManager<Microsoft.IdentityModel.Protocols.OpenIdConnect.OpenIdConnectConfiguration>(configuration);
+        }));
+    }
+}
+
