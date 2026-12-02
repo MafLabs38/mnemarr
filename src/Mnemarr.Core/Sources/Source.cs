@@ -14,6 +14,9 @@ public enum SourceKind
 
     /// <summary>The conversations of the assistants, sent by the collectors and written by Mnemarr as notes (ADR 0024).</summary>
     Conversations,
+
+    /// <summary>The ideas vault: an idea is a folder with a card and a life cycle (ADR 0052).</summary>
+    Ideas,
 }
 
 /// <summary>Whether Mnemarr may change what the source holds (D-35). A setting of each source.</summary>

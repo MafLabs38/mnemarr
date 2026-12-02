@@ -13,6 +13,7 @@ const aliases = [
   'Chat',
   'Components',
   'Helpers',
+  'Ideas',
   'Identity',
   'Login',
   'Machines',

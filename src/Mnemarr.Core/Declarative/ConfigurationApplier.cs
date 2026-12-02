@@ -169,6 +169,11 @@ public sealed class ConfigurationApplier
         {
             yield return SourceKind.ApplicationDocs;
         }
+
+        if (document.Ideas is not null)
+        {
+            yield return SourceKind.Ideas;
+        }
     }
 
     private List<Wanted> WantedSources(ConfigurationDocument document, List<string> errors)
@@ -181,6 +186,15 @@ public sealed class ConfigurationApplier
 
         AddAll(wanted, errors, SourceKind.Knowledge, document.Knowledge, "knowledge");
         AddAll(wanted, errors, SourceKind.ApplicationDocs, document.ApplicationDocs, "applicationDocs");
+        if (document.Ideas is { Count: > 1 })
+        {
+            errors.Add("ideas: there is at most one ideas vault.");
+        }
+        else
+        {
+            AddAll(wanted, errors, SourceKind.Ideas, document.Ideas, "ideas");
+        }
+
         foreach (var duplicate in wanted.GroupBy(w => w.Name, StringComparer.Ordinal).Where(group => group.Count() > 1))
         {
             errors.Add($"The name '{duplicate.Key}' is used by more than one entry: a name is one source.");

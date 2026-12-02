@@ -55,3 +55,4 @@ An accepted ADR is never edited to change its decision: a new ADR supersedes it.
 | [0049](0049-the-notes-reader-is-an-explorer-tree-and-no-longer-shows-tags.md) | The notes reader is an explorer tree and no longer shows tags | D-37 |
 | [0050](0050-the-mcp-server-is-the-official-sdk-as-portarrs-is.md) | The MCP server is the official SDK, as Portarr's is | D-70 |
 | [0051](0051-oauth-on-the-mcp-endpoint-for-hosted-assistants.md) | OAuth on the MCP endpoint, for hosted assistants | D-71 |
+| [0052](0052-the-incubator-keeps-ideas-as-folders-with-a-life-cycle.md) | The incubator keeps ideas as folders with a life cycle | D-72 |

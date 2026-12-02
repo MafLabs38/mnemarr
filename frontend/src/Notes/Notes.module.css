@@ -411,6 +411,10 @@
   --kind: var(--warningColor);
 }
 
+.kindIdeas {
+  --kind: var(--accent);
+}
+
 .badge {
   display: inline-flex;
   align-items: center;

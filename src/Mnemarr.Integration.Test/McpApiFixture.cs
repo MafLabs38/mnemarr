@@ -164,11 +164,11 @@ public sealed class McpApiFixture : IClassFixture<MnemarrFactory>, IClassFixture
         var writingTools = ToolNames(await RpcAsync(writingAssistant, "tools/list"));
         var writingReaderTools = ToolNames(await RpcAsync(writingReader, "tools/list"));
 
-        string[] reading = ["list_sources", "search", "list_notes", "read_note", "list_tags"];
+        string[] reading = ["list_sources", "search", "list_notes", "read_note", "list_tags", "list_ideas", "get_idea"];
         readerTools.Should().BeEquivalentTo(reading);
         assistantTools.Should().BeEquivalentTo([.. reading, "request_collector_enrolment"], "the write tools are off by default, and asking for a machine needs a person's approval anyway");
         collectorTools.Should().BeEmpty();
-        writingTools.Should().BeEquivalentTo([.. reading, "request_collector_enrolment", "create_note", "update_note", "append_to_note", "rename_note", "delete_note"]);
+        writingTools.Should().BeEquivalentTo([.. reading, "request_collector_enrolment", "create_note", "update_note", "append_to_note", "rename_note", "delete_note", "create_idea", "update_idea", "write_idea_file", "delete_idea_file", "delete_idea"]);
         writingReaderTools.Should().BeEquivalentTo(reading, "a role that cannot write does not get the tools, whatever the switch says");
     }
 

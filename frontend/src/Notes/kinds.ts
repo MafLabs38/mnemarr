@@ -10,7 +10,7 @@ interface KindLook {
   title: TranslationKey;
   purpose: TranslationKey;
   /** The class that sets the colour of the kind (`--kind`). */
-  className: 'kindMemory' | 'kindKnowledge' | 'kindApplicationDocs' | 'kindConversations';
+  className: 'kindMemory' | 'kindKnowledge' | 'kindApplicationDocs' | 'kindConversations' | 'kindIdeas';
 }
 
 /** Adding a kind is a compile error until it has its look. */
@@ -28,6 +28,7 @@ export const kindLook: Record<SourceKind, KindLook> = {
     purpose: 'ConversationsNotesPurpose',
     className: 'kindConversations',
   },
+  Ideas: { icon: icons.KIND_IDEAS, title: 'IdeasTitle', purpose: 'IdeasNotesPurpose', className: 'kindIdeas' },
   ApplicationDocs: {
     icon: icons.KIND_APPLICATION_DOCS,
     title: 'ApplicationDocsTitle',
@@ -37,4 +38,10 @@ export const kindLook: Record<SourceKind, KindLook> = {
 };
 
 /** The order the kinds are shown in: the memory first, then what was said to the assistants, then what people wrote, then what applications bring. */
-export const kindOrder: ReadonlyArray<SourceKind> = ['Memory', 'Conversations', 'Knowledge', 'ApplicationDocs'];
+export const kindOrder: ReadonlyArray<SourceKind> = [
+  'Memory',
+  'Conversations',
+  'Knowledge',
+  'Ideas',
+  'ApplicationDocs',
+];

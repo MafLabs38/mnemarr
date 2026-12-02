@@ -18,6 +18,7 @@ export interface MenuEntry {
 export const menuEntries: ReadonlyArray<MenuEntry> = [
   { to: '/', label: 'Overview', icon: icons.OVERVIEW, available: true },
   { to: '/notes', label: 'Notes', icon: icons.NOTES, available: true, permission: permissions.notesRead },
+  { to: '/incubator', label: 'Incubator', icon: icons.INCUBATOR, available: true, permission: permissions.notesRead },
   { to: '/sources', label: 'Sources', icon: icons.SOURCES, available: true, permission: permissions.sourcesManage },
   {
     to: '/machines',
