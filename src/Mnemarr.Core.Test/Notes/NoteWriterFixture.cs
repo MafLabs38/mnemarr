@@ -424,6 +424,22 @@ public sealed class NoteWriterFixture : IDisposable
     }
 
     [Fact]
+    public async Task should_refuse_to_write_when_the_checkout_and_the_remote_changed_the_same_file_and_say_where_to_settle_it()
+    {
+        var source = Declare("repo", git: true);
+        _engine.Result = () => throw new GitSyncException(GitFailure.MergeConflict, "conflict: /srv/x");
+
+        var write = () => _writer.CreateAsync(Alice, source.Id, "a.md", "# A", Token);
+
+        var refusal = (await write.Should().ThrowAsync<RejectedException>()).Which;
+        refusal.Problem.Should().Be(Problem.Conflict);
+        refusal.Message.Should().Contain("changed the same files").And.Contain("Nothing was written").And.NotContain("/srv");
+        File.Exists(Path.Combine(source.Path, "a.md")).Should().BeFalse();
+        _engine.Commits.Should().BeEmpty();
+        _syncs.Of(source.Id)!.Error.Should().Be(GitFailure.MergeConflict);
+    }
+
+    [Fact]
     public async Task should_write_and_commit_locally_when_the_host_cannot_be_reached()
     {
         var source = Declare("repo", git: true);

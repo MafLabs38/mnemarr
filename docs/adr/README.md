@@ -57,3 +57,4 @@ An accepted ADR is never edited to change its decision: a new ADR supersedes it.
 | [0051](0051-oauth-on-the-mcp-endpoint-for-hosted-assistants.md) | OAuth on the MCP endpoint, for hosted assistants | D-71 |
 | [0052](0052-the-incubator-keeps-ideas-as-folders-with-a-life-cycle.md) | The incubator keeps ideas as folders with a life cycle | D-72 |
 | [0053](0053-the-courses-are-the-knowledge-vaults-read-in-a-tab-of-their-own.md) | The courses are the knowledge vaults, read in a tab of their own | D-73 |
+| [0054](0054-a-diverged-git-source-is-merged-and-its-conflicts-are-settled-by-the-assistant.md) | A diverged Git source is merged, and its conflicts are settled by the assistant | D-74 |

@@ -102,7 +102,7 @@ public sealed class SourcesController : ControllerBase
         IndexReportResource.From(await _indexer.IndexAsync(_catalog.Get(id, User.Scope()), rebuild, waitForTurn: false, cancellationToken));
 
     /// <summary>
-    /// Brings the checkout of a Git source up to date now (a clone, or a fast-forward; never a merge, never a forced change) and reads what
+    /// Brings the checkout of a Git source up to date now (a clone, a fast-forward, or a merge of what both sides changed in different files; never a forced change; a file changed on both sides is a 409 `merge-conflict`, settled at `/conflicts`) and reads what
     /// came in. The call does not wait for a sync or a pass that is running (429, busy). A failure is a 409 that says why in fixed words.
     /// </summary>
     [HttpPost("{id:guid}/sync")]

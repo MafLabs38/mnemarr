@@ -125,6 +125,7 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<SourceIndexer>();
         services.AddSingleton<SourceSync>();
         services.AddSingleton<NoteWriter>();
+        services.AddSingleton<SourceConflicts>();
         services.AddSingleton<Ideas.IdeaService>();
         services.AddOptions<CollectorOptions>().Bind(configuration.GetSection("Collectors")).ValidateOnStart();
         services.AddSingleton<IValidateOptions<CollectorOptions>, CollectorOptionsValidator>();
