@@ -29,14 +29,14 @@ public sealed class ConflictTools
 
     [McpServerTool(Name = "get_conflicts", Title = "Read the conflicts of a Git source", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
     [McpAccess(Permissions.NotesRead)]
-    [Description("The notes that stop a Git source from being merged with its remote branch: the file was changed on both sides (for example on the person's computer and here). For each, its three versions: base (as it was), ours (as this checkout has it) and theirs (as the remote has it); a side that has no such file is null, and a file that is not text is marked binary and cannot be settled here. The answer has the remote commit to send back with resolve_conflicts. An empty list means a sync merges the source by itself.")]
+    [Description("The notes that stop a Git source from being merged with its remote branch: the file was changed on both sides (for example on the person's computer and here). For each, its three versions: base (as it was), ours (as this checkout has it) and theirs (as the remote has it); a side that has no such file is null, and a file that is not a note, not text or too large is marked byHand (its versions are not shown) and cannot be settled here. The answer has the remote commit to send back with resolve_conflicts. An empty list means a sync merges the source by itself.")]
     public async Task<object> GetConflicts([Description("A source name.")] string source, CancellationToken cancellationToken)
     {
         var caller = _callers.Current;
         return await NoteTools.RejectAsync(async () =>
         {
             var conflicts = await _conflicts.ReadAsync(caller.Scope, McpSources.IdOf(_catalog, source, caller.Scope), cancellationToken);
-            return (object)new { remote = conflicts.Remote, files = conflicts.Files.Select(file => new { path = file.Path, binary = file.Binary, @base = file.Base, ours = file.Ours, theirs = file.Theirs }).ToList() };
+            return (object)new { remote = conflicts.Remote, files = conflicts.Files.Select(file => new { path = file.Path, byHand = file.ByHand, @base = file.Base, ours = file.Ours, theirs = file.Theirs }).ToList() };
         });
     }
 

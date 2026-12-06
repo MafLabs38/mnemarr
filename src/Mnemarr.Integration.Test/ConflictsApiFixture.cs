@@ -20,7 +20,7 @@ public sealed class ConflictsApiFixture : IClassFixture<McpWriteFactory>, IClass
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static GitConflicts Conflict() => new("remote9", [new GitConflictFile("course/rsa.md", "# RSA\n", "# RSA\nours\n", "# RSA\ntheirs\n", Binary: false)]);
+    private static GitConflicts Conflict() => new("remote9", [new GitConflictFile("course/rsa.md", "# RSA\n", "# RSA\nours\n", "# RSA\ntheirs\n", ByHand: false)]);
 
     private async Task<Guid> DeclareAsync(HttpClient admin, string mode = "ReadWrite")
     {
@@ -65,7 +65,7 @@ public sealed class ConflictsApiFixture : IClassFixture<McpWriteFactory>, IClass
         file.GetProperty("base").GetString().Should().Be("# RSA\n");
         file.GetProperty("ours").GetString().Should().Contain("ours");
         file.GetProperty("theirs").GetString().Should().Contain("theirs");
-        file.GetProperty("binary").GetBoolean().Should().BeFalse();
+        file.GetProperty("byHand").GetBoolean().Should().BeFalse();
     }
 
     [Fact]

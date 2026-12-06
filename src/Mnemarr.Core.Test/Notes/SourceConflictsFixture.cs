@@ -50,7 +50,7 @@ public sealed class SourceConflictsFixture : IDisposable
     public async Task should_read_the_conflicts_of_a_source_the_caller_may_touch()
     {
         var source = Declare(mode: SourceMode.ReadOnly);
-        _engine.ConflictsResult = () => new GitConflicts("remote1", [new GitConflictFile("a.md", "b", "o", "t", Binary: false)]);
+        _engine.ConflictsResult = () => new GitConflicts("remote1", [new GitConflictFile("a.md", "b", "o", "t", ByHand: false)]);
 
         var conflicts = await _subject.ReadAsync(SourceScope.All, source.Id, Token);
 

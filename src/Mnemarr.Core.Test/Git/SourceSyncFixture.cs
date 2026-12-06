@@ -364,7 +364,7 @@ public sealed class SourceSyncFixture : IDisposable
     public async Task should_read_the_conflicts_without_calling_a_failure_of_the_source_what_a_conflict_is()
     {
         var source = Git(_workspace.Folder("rw"), name: "rw", mode: SourceMode.ReadWrite);
-        _engine.ConflictsResult = () => new GitConflicts("remote9", [new GitConflictFile("a.md", "base", "ours", "theirs", Binary: false)]);
+        _engine.ConflictsResult = () => new GitConflicts("remote9", [new GitConflictFile("a.md", "base", "ours", "theirs", ByHand: false)]);
 
         var conflicts = await _subject.ConflictsAsync(source, Token);
 

@@ -58,7 +58,7 @@ public sealed class SourceSync
             // A host that answers slowly holds this source for this long and no longer: the next interval tries again.
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(_policy.SyncTimeout);
-            (result, pushFailure) = await Task.Run(() => Run(source, repository, cancellationToken, timeout.Token), CancellationToken.None);
+            (result, pushFailure) = await Task.Run(() => Guarded(source, repository, cancellationToken, timeout.Token, conflictsAreFailures: true, (url, branch, folder, secret, token) => SyncAndPush(source, url, branch, folder, secret, token)), CancellationToken.None);
         }
         finally
         {
@@ -83,57 +83,26 @@ public sealed class SourceSync
         return new SourceSyncReport(result.Action, result.Head, index);
     }
 
-    private (GitSyncResult Synced, string? PushFailure) Run(Source source, GitRepository repository, CancellationToken stopped, CancellationToken timedOut)
+    private (GitSyncResult Synced, string? PushFailure) SyncAndPush(Source source, string url, string? branch, string folder, GitSecret? secret, CancellationToken timedOut)
     {
-        var folder = FolderOf(source);
-        try
+        var synced = _engine.Sync(url, branch, folder, secret, MergeAs(source), timedOut);
+        if (source.Mode != SourceMode.ReadWrite)
         {
-            var url = GitPolicy.Address(repository.Url);
-            // The operator's list of hosts is read again at each sync: narrowing it stops the sources that were declared for a host that is out.
-            _policy.CheckHost(new Uri(url).Host);
-            var secret = SecretFor(repository, url);
-            var branch = GitPolicy.Branch(repository.Branch);
-            var synced = _engine.Sync(url, branch, folder, secret, MergeAs(source), timedOut);
-            if (source.Mode != SourceMode.ReadWrite)
-            {
-                return (synced, null);
-            }
-
-            try
-            {
-                // A commit that could not be pushed when it was made (the host was down) is pushed now.
-                _engine.Push(url, branch, folder, secret, timedOut);
-            }
-            catch (GitSyncException ex)
-            {
-                // The pull has been done: it is not undone by a push that was refused.
-                return (synced, ex.Code);
-            }
-
             return (synced, null);
         }
-        catch (OperationCanceledException) when (!stopped.IsCancellationRequested)
+
+        try
         {
-            Failed(source, GitFailure.Unreachable);
-            throw new RejectedException(Problem.Conflict, MessageOf(GitFailure.Unreachable));
+            // A commit that could not be pushed when it was made (the host was down) is pushed now.
+            _engine.Push(url, branch, folder, secret, timedOut);
         }
         catch (GitSyncException ex)
         {
-            Failed(source, ex.Code);
-            throw new RejectedException(Problem.Conflict, MessageOf(ex.Code));
+            // The pull has been done: it is not undone by a push that was refused.
+            return (synced, ex.Code);
         }
-        catch (RejectedException)
-        {
-            // The address is not what the policy allows any more (the hosts were narrowed, a row was edited).
-            Failed(source, GitFailure.HostNotAllowed);
-            throw new RejectedException(Problem.Conflict, MessageOf(GitFailure.HostNotAllowed));
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Anything else (the disk refused, the library failed in a way that has no code): said by a code, with nothing of the path or the message.
-            Failed(source, GitFailure.Failed);
-            throw new RejectedException(Problem.Conflict, MessageOf(GitFailure.Failed));
-        }
+
+        return (synced, null);
     }
 
     /// <summary>
@@ -265,7 +234,7 @@ public sealed class SourceSync
         return new ResolveReport(head, new GitPublish(pushFailure is null, pushFailure), await _indexer.IndexAsync(source, cancellationToken));
     }
 
-    /// <summary>Does what needs the repository under the lock of the source, with the address, the credential and the folder checked as for a sync, and the failures told in fixed words.</summary>
+    /// <summary>Does what needs the repository under the lock of the source (without waiting for it), with the address, the credential and the folder checked as for a sync, and the failures told in fixed words.</summary>
     private async Task<T> HeldAsync<T>(Source source, GitRepository repository, CancellationToken cancellationToken, Func<string, string?, string, GitSecret?, CancellationToken, T> work)
     {
         var gate = _locks.Of(source.Id);
@@ -278,7 +247,7 @@ public sealed class SourceSync
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(_policy.SyncTimeout);
-            return await Task.Run(() => Guarded(source, repository, cancellationToken, timeout.Token, work), CancellationToken.None);
+            return await Task.Run(() => Guarded(source, repository, cancellationToken, timeout.Token, conflictsAreFailures: false, work), CancellationToken.None);
         }
         finally
         {
@@ -286,7 +255,7 @@ public sealed class SourceSync
         }
     }
 
-    private T Guarded<T>(Source source, GitRepository repository, CancellationToken stopped, CancellationToken timedOut, Func<string, string?, string, GitSecret?, CancellationToken, T> work)
+    private T Guarded<T>(Source source, GitRepository repository, CancellationToken stopped, CancellationToken timedOut, bool conflictsAreFailures, Func<string, string?, string, GitSecret?, CancellationToken, T> work)
     {
         var folder = FolderOf(source);
         try
@@ -302,8 +271,8 @@ public sealed class SourceSync
         }
         catch (GitSyncException ex)
         {
-            // A conflict that was read, or a resolution that was refused, is not a failure of the source: only the host, the credential and the checkout are.
-            if (ex.Code is not (GitFailure.MergeConflict or GitFailure.RemoteMoved or GitFailure.NoConflict))
+            // A sync that stops at a conflict is a failure the source shows; a conflict that was read, or a resolution that was refused, is not: only the host, the credential and the checkout are.
+            if (conflictsAreFailures || ex.Code is not (GitFailure.MergeConflict or GitFailure.RemoteMoved or GitFailure.NoConflict))
             {
                 Failed(source, ex.Code);
             }

@@ -166,7 +166,7 @@ public sealed class LibGit2EngineMergeFixture : IDisposable
         conflicts.Remote.Should().Be(RemoteTip());
         var file = conflicts.Files.Should().ContainSingle().Subject;
         file.Path.Should().Be("README.md");
-        file.Binary.Should().BeFalse();
+        file.ByHand.Should().BeFalse();
         file.Base.Should().Be("# Course\nline one\nline two\nline three\n");
         file.Ours.Should().Contain("BY THE SERVER");
         file.Theirs.Should().Contain("BY THE PERSON");
@@ -278,5 +278,64 @@ public sealed class LibGit2EngineMergeFixture : IDisposable
         var failure = Assert.Throws<GitSyncException>(() => Resolve(RemoteTip(), new Dictionary<string, string?> { ["README.md"] = "# x\n" }));
 
         failure.Code.Should().Be(GitFailure.NoConflict);
+    }
+
+    [Theory]
+    [InlineData("img/diagram.png", "a\0b-ours", "a\0b-theirs")]
+    [InlineData(".obsidian/app.json", "{\"ours\":1}", "{\"theirs\":1}")]
+    [InlineData("notes/readme.txt", "ours", "theirs")]
+    public void should_leave_a_conflict_in_what_is_not_a_note_or_not_text_to_a_person_and_show_none_of_it(string path, string ours, string theirs)
+    {
+        Change(_server, path, "base", push: false);
+        Change(_desktop, path, "base", push: false);
+        _engine.Push(_remote, null, _desktop, null, CancellationToken.None);
+        _engine.Sync(_remote, null, _server, null, Server, CancellationToken.None);
+        _engine.Push(_remote, null, _server, null, CancellationToken.None);
+        _engine.Sync(_remote, null, _desktop, null, null, CancellationToken.None);
+        Change(_server, path, ours, push: false);
+        Change(_desktop, path, theirs, push: true);
+        var tip = ServerTip();
+
+        var file = Conflicts().Files.Should().ContainSingle().Subject;
+        var failure = Assert.Throws<GitSyncException>(() => Resolve(Conflicts().Remote, new Dictionary<string, string?> { [path] = "settled" }));
+
+        file.ByHand.Should().BeTrue();
+        (file.Base, file.Ours, file.Theirs).Should().Be((null, null, null));
+        failure.Code.Should().Be(GitFailure.MergeConflict);
+        AssertUntouched(tip);
+    }
+
+    [Fact]
+    public void should_refuse_to_settle_in_a_checkout_with_changes_that_are_not_committed_and_keep_them()
+    {
+        Change(_server, "README.md", "# Course\nline one\nBY THE SERVER\nline three\n", push: false);
+        Change(_desktop, "README.md", "# Course\nline one\nBY THE PERSON\nline three\n", push: true);
+        var conflicts = Conflicts();
+        File.WriteAllText(Path.Combine(_server, "draft.md"), "not committed");
+
+        var failure = Assert.Throws<GitSyncException>(() => Resolve(conflicts.Remote, new Dictionary<string, string?> { ["README.md"] = "# Course\n" }));
+
+        failure.Code.Should().Be(GitFailure.LocalChanges);
+        File.ReadAllText(Path.Combine(_server, "draft.md")).Should().Be("not committed");
+        using var repository = new Repository(_server);
+        repository.Info.CurrentOperation.Should().Be(CurrentOperation.None);
+    }
+
+    [Fact]
+    public void should_put_the_checkout_back_when_settling_fails_after_the_merge_has_begun()
+    {
+        Change(_server, "README.md", "# Course\nline one\nBY THE SERVER\nline three\n", push: false);
+        Change(_desktop, "README.md", "# Course\nline one\nBY THE PERSON\nline three\n", push: true);
+        var conflicts = Conflicts();
+        var tip = ServerTip();
+
+        // A lone surrogate is not text: the merge is already begun in the checkout when it is found, and must be undone.
+        var failure = Assert.Throws<GitSyncException>(() => Resolve(conflicts.Remote, new Dictionary<string, string?> { ["README.md"] = "# Course\n\uD800" }));
+
+        failure.Code.Should().Be(GitFailure.MergeConflict);
+        AssertUntouched(tip);
+        Text("README.md").Should().Contain("BY THE SERVER").And.NotContain("<<<<<<<");
+        Resolve(conflicts.Remote, new Dictionary<string, string?> { ["README.md"] = "# Course\nsettled\n" }).Action.Should().Be(GitSyncAction.Merged);
+        Text("README.md").Should().Be("# Course\nsettled\n");
     }
 }

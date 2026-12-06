@@ -15,6 +15,9 @@ public sealed class LibGit2Engine : IGitEngine
     /// <summary>A file larger than this is not shown nor settled as text: it is left to a person with the repository (a note is at most 2 MB, ADR 0023).</summary>
     private const long MaxTextBytes = 2 * 1024 * 1024;
 
+    /// <summary>What is written is valid text, or nothing is: a lone surrogate is refused, not turned into a replacement character.</summary>
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
     public GitSyncResult Sync(string url, string? branch, string folder, GitSecret? secret, GitAuthor? mergeAs, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -175,7 +178,7 @@ public sealed class LibGit2Engine : IGitEngine
             }
 
             var conflicts = repository.ObjectDatabase.MergeCommits(local, remote, new MergeTreeOptions { FailOnConflict = false }).Conflicts.Select(conflict => Describe(repository, conflict)).ToList();
-            if (conflicts.Count == 0 || conflicts.Any(file => file.Binary) || !conflicts.Select(file => file.Path).ToHashSet(StringComparer.Ordinal).SetEquals(resolution.Files.Keys))
+            if (conflicts.Count == 0 || conflicts.Any(file => file.ByHand) || !conflicts.Select(file => file.Path).ToHashSet(StringComparer.Ordinal).SetEquals(resolution.Files.Keys))
             {
                 // A merge that goes through by itself is a sync's business; a file that is not text, or a file that was not named, is not to be guessed.
                 throw new GitSyncException(GitFailure.MergeConflict, "The files given are not the files that stop the merge.");
@@ -208,7 +211,7 @@ public sealed class LibGit2Engine : IGitEngine
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-                File.WriteAllText(full, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                File.WriteAllText(full, content, Utf8);
                 Commands.Stage(repository, path);
             }
 
@@ -219,6 +222,11 @@ public sealed class LibGit2Engine : IGitEngine
 
             repository.Commit(resolution.Message, signature, signature);
             return new GitSyncResult(GitSyncAction.Merged, Tip(repository));
+        }
+        catch (EncoderFallbackException)
+        {
+            repository.Reset(ResetMode.Hard, local);
+            throw new GitSyncException(GitFailure.MergeConflict, "A text given is not valid Unicode: nothing was changed.");
         }
         catch
         {
@@ -254,13 +262,18 @@ public sealed class LibGit2Engine : IGitEngine
     {
         var path = (conflict.Ours ?? conflict.Theirs ?? conflict.Ancestor).Path;
         var versions = new[] { conflict.Ancestor, conflict.Ours, conflict.Theirs }.Select(entry => entry is null ? null : repository.Lookup<Blob>(entry.Id)).ToList();
-        if (versions.Any(blob => blob is not null && (blob.IsBinary || blob.Size > MaxTextBytes)))
+        if (!IsNote(path) || versions.Any(blob => blob is not null && (blob.IsBinary || blob.Size > MaxTextBytes)))
         {
-            return new GitConflictFile(path, null, null, null, Binary: true);
+            // What is not a note, or not text, is not shown and not settled here: it is left to a person with the repository.
+            return new GitConflictFile(path, null, null, null, ByHand: true);
         }
 
-        return new GitConflictFile(path, versions[0]?.GetContentText(), versions[1]?.GetContentText(), versions[2]?.GetContentText(), Binary: false);
+        return new GitConflictFile(path, versions[0]?.GetContentText(), versions[1]?.GetContentText(), versions[2]?.GetContentText(), ByHand: false);
     }
+
+    /// <summary>A note is a visible Markdown file inside the repository, as everywhere else (ADR 0023 §2): plain names, none hidden, ending in <c>.md</c>.</summary>
+    private static bool IsNote(string path) =>
+        path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && path.Split('/').All(part => part.Length > 0 && !part.StartsWith('.'));
 
     public string? Commit(string folder, IReadOnlyCollection<string> paths, string message, GitAuthor author)
     {

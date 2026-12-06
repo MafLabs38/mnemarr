@@ -9,10 +9,10 @@ using Mnemarr.Core.Notes;
 
 namespace Mnemarr.Api.V1.Conflicts;
 
-/// <summary>One file that both the checkout and the remote branch changed, in its three versions (null where a side has no such file); <c>binary</c> files cannot be settled here.</summary>
-public sealed record ConflictFileResource(string Path, bool Binary, string? Base, string? Ours, string? Theirs)
+/// <summary>One file that both the checkout and the remote branch changed, in its three versions (null where a side has no such file); a file that is <c>byHand</c> (not a note, not text, or too large) cannot be settled here.</summary>
+public sealed record ConflictFileResource(string Path, bool ByHand, string? Base, string? Ours, string? Theirs)
 {
-    public static ConflictFileResource From(GitConflictFile file) => new(file.Path, file.Binary, file.Base, file.Ours, file.Theirs);
+    public static ConflictFileResource From(GitConflictFile file) => new(file.Path, file.ByHand, file.Base, file.Ours, file.Theirs);
 }
 
 /// <summary>The files that stop a merge, and the remote commit they were read at (to send back with the resolution).</summary>

@@ -52,8 +52,8 @@ public sealed class GitSyncException : Exception
     public string Code { get; }
 }
 
-/// <summary>One file that both sides changed, in the three versions a person needs to settle it: as it was (<c>Base</c>), as the checkout has it (<c>Ours</c>) and as the remote has it (<c>Theirs</c>). A side that has no such file (added, or removed) is null. A file that is not text (or too large) is <c>Binary</c>: it cannot be settled here, and the merge is left to a person with the repository.</summary>
-public sealed record GitConflictFile(string Path, string? Base, string? Ours, string? Theirs, bool Binary);
+/// <summary>One file that both sides changed, in the three versions a person needs to settle it: as it was (<c>Base</c>), as the checkout has it (<c>Ours</c>) and as the remote has it (<c>Theirs</c>). A side that has no such file (added, or removed) is null. A file that is not a note (a visible <c>.md</c> file), not text or too large is <c>ByHand</c>: its versions are not shown, it cannot be settled here, and the merge is left to a person with the repository (Mnemarr itself only ever writes notes).</summary>
+public sealed record GitConflictFile(string Path, string? Base, string? Ours, string? Theirs, bool ByHand);
 
 /// <summary>How the conflicts are settled: the remote commit the files were read at, the whole text of each file (null removes it), the message of the merge commit and who it is by.</summary>
 public sealed record GitResolution(string ExpectedRemote, IReadOnlyDictionary<string, string?> Files, string Message, GitAuthor Author);

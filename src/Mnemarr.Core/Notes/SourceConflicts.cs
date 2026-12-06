@@ -1,3 +1,4 @@
+using System.Text;
 using Mnemarr.Core.Accounts;
 using Mnemarr.Core.Audit;
 using Mnemarr.Core.Git;
@@ -15,8 +16,6 @@ public sealed record ResolvedFile(string Path, string? Content, bool Remove = fa
 /// </summary>
 public sealed class SourceConflicts
 {
-    private const int MaxFiles = 200;
-
     private readonly SourceCatalog _catalog;
     private readonly SourceSync _sync;
     private readonly IAuditLog _audit;
@@ -58,9 +57,9 @@ public sealed class SourceConflicts
             throw new RejectedException(Problem.Invalid, "Give the remote commit the conflicts were read at.");
         }
 
-        if (files.Count is 0 or > MaxFiles)
+        if (files.Count == 0)
         {
-            throw new RejectedException(Problem.Invalid, $"Give the text of each file that stops the merge (1 to {MaxFiles}).");
+            throw new RejectedException(Problem.Invalid, "Give the text of each file that stops the merge.");
         }
 
         var resolutions = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -71,7 +70,7 @@ public sealed class SourceConflicts
                 throw new RejectedException(Problem.Invalid, "Each file has either its whole text or the order to remove it.");
             }
 
-            if (file.Content is not null && (file.Content.Contains('\0', StringComparison.Ordinal) || file.Content.Length > MarkdownFileScanner.MaxFileBytes))
+            if (file.Content is not null && (file.Content.Contains('\0', StringComparison.Ordinal) || Encoding.UTF8.GetByteCount(file.Content) > MarkdownFileScanner.MaxFileBytes))
             {
                 throw new RejectedException(Problem.Invalid, "A note is text, at most 2 MB, and holds no NUL character.");
             }
