@@ -1,19 +1,21 @@
 import { useEffect, useRef } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 
 import Alert from 'Components/Alert/Alert';
 import LoadingIndicator from 'Components/LoadingIndicator';
 import { ApiError } from 'Helpers/Api/apiGet';
 import translate from 'Utilities/String/translate';
 
+import Backlinks from './Backlinks';
 import ConversationTitle from './ConversationTitle';
 import { KindBadge } from './KindBadge';
 import { kindLook } from './kinds';
 import NoteActions from './NoteActions';
 import NoteMarkdown from './NoteMarkdown';
 import NotePages from './NotePages';
-import { noteAddress, noteToRead, useNote } from './notes';
+import { noteToRead, useNote } from './notes';
 import styles from './Notes.module.css';
+import { useReaderScope } from './readerScope';
 import RightsBanner from './RightsBanner';
 
 /** Whether the text of the note already shows its title as a level-one heading (that is where the title comes from). */
@@ -22,16 +24,17 @@ function hasOwnTitle(markdown: string, title: string): boolean {
 }
 
 /** The page asked for in the address: a number from 0, or the first page for anything else (the address is typed by whoever sent the link). */
-function pageOf(value: string | null): number {
+export function pageOf(value: string | null): number {
   const page = Number(value);
   return Number.isInteger(page) && page > 0 ? page : 0;
 }
 
-/** One note: its title, where it is, its text, and the notes that link to it. */
+/** One note: its title, where it is, its text, and the notes that link to it (in a course reader they are in the panel beside it). */
 export default function NoteView({ sourceId, path }: Readonly<{ sourceId: string; path: string }>) {
   const [params] = useSearchParams();
   const { data: note, isPending, error } = useNote(sourceId, path, pageOf(params.get('page')));
   const { hash } = useLocation();
+  const course = useReaderScope().kind !== null;
   const article = useRef<HTMLElement>(null);
   const shownPage = note?.page ?? -1;
 
@@ -84,29 +87,7 @@ export default function NoteView({ sourceId, path }: Readonly<{ sourceId: string
       <NoteActions key={note.version} note={note} />
       <NoteMarkdown note={note} />
       <NotePages label={translate('PagesOfTheNoteEnd')} note={note} />
-      <section aria-label={translate('Backlinks')} className={styles.backlinks}>
-        <h2 className={styles.backlinksTitle}>{translate('Backlinks')}</h2>
-        {note.backlinks.length === 0 ? (
-          <p className={styles.hint}>{translate('NoBacklinks')}</p>
-        ) : (
-          <ul>
-            {note.backlinks.map((backlink) => (
-              <li key={`${backlink.sourceId}/${backlink.path}`}>
-                <Link to={noteAddress(backlink)}>{backlink.title}</Link>
-                <span className={styles.hint}>
-                  {' '}
-                  · {backlink.sourceName} · {backlink.path}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {note.backlinksTotal > note.backlinks.length && (
-          <p className={styles.hint}>
-            {translate('BacklinksCut', { shown: note.backlinks.length, total: note.backlinksTotal })}
-          </p>
-        )}
-      </section>
+      {!course && <Backlinks note={note} />}
     </article>
   );
 }

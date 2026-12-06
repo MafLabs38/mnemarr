@@ -62,6 +62,13 @@
   font-weight: 800;
 }
 
+/* Folded by hand (or from the start, on a tablet held upright): the page takes the room. Not on a phone, where the menu is a bar. */
+@media (width > 768px) {
+  .folded {
+    display: none;
+  }
+}
+
 /* Small screens: the menu becomes a horizontal bar under the header. */
 @media (width <= 768px) {
   .sidebar {

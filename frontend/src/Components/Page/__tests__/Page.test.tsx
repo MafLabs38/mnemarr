@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '__tests__/render';
 import Page from 'Components/Page/Page';
@@ -30,6 +31,56 @@ describe('Page', () => {
 
     expect(screen.getByRole('link', { name: 'System' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('folds the main menu with a button of the header, and opens it again, and remembers it', async () => {
+    renderPage();
+    const user = userEvent.setup();
+
+    const button = screen.getByRole('button', { name: 'Hide the menu' });
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveAttribute('aria-controls', 'main-menu');
+
+    await user.click(button);
+
+    expect(screen.getByRole('button', { name: 'Show the menu' })).toHaveAttribute('aria-expanded', 'false');
+    expect(JSON.parse(localStorage.getItem('mnemarr.shell') ?? '{}')).toEqual({ menuFolded: true });
+
+    await user.click(screen.getByRole('button', { name: 'Show the menu' }));
+
+    expect(screen.getByRole('button', { name: 'Hide the menu' })).toBeInTheDocument();
+  });
+
+  describe('on a narrow window (a tablet held upright)', () => {
+    const narrowWindow = () => {
+      globalThis.matchMedia = ((query: string) => ({
+        matches: query.includes('width <'),
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })) as unknown as typeof globalThis.matchMedia;
+    };
+    afterEach(() => {
+      // @ts-expect-error -- jsdom has none: put it back as it was
+      delete globalThis.matchMedia;
+    });
+
+    it('starts with the main menu folded, to leave the room to the page', () => {
+      narrowWindow();
+      renderPage();
+
+      expect(screen.getByRole('button', { name: 'Show the menu' })).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('gives way to what the person chose: a menu they opened stays open although the window is narrow', async () => {
+      narrowWindow();
+      renderPage();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Show the menu' }));
+
+      expect(screen.getByRole('button', { name: 'Hide the menu' })).toHaveAttribute('aria-expanded', 'true');
+      expect(JSON.parse(localStorage.getItem('mnemarr.shell') ?? '{}')).toEqual({ menuFolded: false });
+    });
   });
 
   it('brings back to the overview from the product name', () => {

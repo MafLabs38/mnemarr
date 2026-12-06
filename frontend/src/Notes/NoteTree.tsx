@@ -6,8 +6,9 @@ import translate from 'Utilities/String/translate';
 
 import { RightsChip } from './KindBadge';
 import { kindLook } from './kinds';
-import { noteAddress, type NoteEntry, type NoteSource } from './notes';
+import { type NoteEntry, type NoteSource } from './notes';
 import styles from './Notes.module.css';
+import { useNoteAddress } from './readerScope';
 import { ancestorsOf, buildFolders, countNotes, dateOf, type Folder, orderedSources } from './tree';
 
 const OPENED = 'mnemarr.notes.opened';
@@ -55,6 +56,7 @@ const depthStyle = (depth: number) => ({ '--depth': depth }) as CSSProperties;
 
 function NoteLeaf({ note, depth, selected }: Readonly<{ note: NoteEntry; depth: number; selected: string | null }>) {
   const date = dateOf(note.path);
+  const address = useNoteAddress();
   return (
     <li>
       <Link
@@ -62,7 +64,7 @@ function NoteLeaf({ note, depth, selected }: Readonly<{ note: NoteEntry; depth: 
         className={`${styles.row} ${styles.leaf}`}
         style={depthStyle(depth)}
         title={note.title}
-        to={noteAddress(note)}
+        to={address(note)}
       >
         <icons.NOTE aria-hidden="true" className={styles.rowIcon} size={14} />
         <span className={styles.rowLabel}>{note.title}</span>{' '}

@@ -955,6 +955,84 @@ test.describe('smoke @smoke', () => {
     await expect(page.getByRole('region', { name: 'Backlinks' }).getByRole('link', { name: 'Docker' })).toBeVisible();
   });
 
+  test('a person reads a course the way Obsidian shows it: the courses only, panels that open, close and resize like those of an editor, links that stay there, and drawers on a tablet', async ({
+    page,
+  }) => {
+    await signIn(page, '/sources');
+    for (const name of ['seeded', 'memory']) {
+      const row = page.getByRole('row', { name: new RegExp(name) });
+      await row.getByRole('button', { name: `Index now for ${name}` }).click();
+      await expect(row.getByRole('status')).toBeVisible();
+    }
+    await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Courses' }).click();
+
+    // Only the knowledge vaults are in the tree: the memory is not a course.
+    const tree = page.getByRole('navigation', { name: 'Notes' });
+    await expect(tree.getByRole('listitem', { name: 'seeded' })).toBeVisible();
+    await expect(tree.getByRole('listitem', { name: 'memory' })).toHaveCount(0);
+    await tree.getByRole('listitem', { name: 'seeded' }).getByRole('link', { name: 'Docker' }).click();
+    await expect(page).toHaveURL(/\/courses\?source=/);
+
+    // The panels are opened and shut from a bar that stays in view; the outline is beside the note, a click leads to the heading, and the backlinks are there too (not under the text).
+    const bar = page.getByRole('toolbar', { name: 'Panels' });
+    await expect(bar.getByRole('button', { name: 'Files' })).toHaveAttribute('aria-pressed', 'true');
+    await bar.getByRole('button', { name: 'Outline' }).click();
+    const side = page.getByRole('complementary', { name: 'About the note' });
+    await side.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Images' }).click();
+    await expect(page).toHaveURL(/#images$/);
+    await expect(
+      side.getByRole('region', { name: 'Backlinks' }).getByRole('link', { name: 'A decision' }),
+    ).toBeVisible();
+    await expect(page.getByRole('article').getByRole('region', { name: 'Backlinks' })).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // A panel is made wider by dragging its edge, with the mouse as with the keyboard.
+    const splitter = page.getByRole('separator', { name: 'Resize the files' });
+    const before = Number(await splitter.getAttribute('aria-valuenow'));
+    const box = await splitter.boundingBox();
+    if (!box) {
+      throw new Error('the edge of the panel has no box');
+    }
+    await page.mouse.move(box.x + box.width / 2, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 80, box.y + 40, { steps: 5 });
+    await page.mouse.up();
+    expect(Number(await splitter.getAttribute('aria-valuenow'))).toBeGreaterThan(before + 40);
+    await splitter.focus();
+    await page.keyboard.press('Home');
+    await expect(splitter).toHaveAttribute('aria-valuenow', '200');
+
+    // The main menu folds from the header, and comes back.
+    const menu = page.getByRole('navigation', { name: 'Main menu' });
+    await page.getByRole('button', { name: 'Hide the menu' }).click();
+    await expect(menu).toBeHidden();
+    await page.getByRole('button', { name: 'Show the menu' }).click();
+    await expect(menu).toBeVisible();
+
+    // A link to another note keeps the person in the courses.
+    await page.getByRole('article').getByRole('link', { name: 'decision', exact: true }).click();
+    await expect(page).toHaveURL(/\/courses\?source=/);
+    await expect(page.getByRole('heading', { name: 'A decision' })).toBeVisible();
+
+    // On a tablet held upright the panels are drawers over the note: shut at first, opened from the bar, and shut by a tap on the page behind.
+    await page.setViewportSize({ width: 834, height: 1194 });
+    await expect(tree).toBeHidden();
+    await bar.getByRole('button', { name: 'Files' }).click();
+    await expect(tree).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.getByRole('button', { name: 'Close the panel' }).click();
+    await expect(tree).toBeHidden();
+    await bar.getByRole('button', { name: 'Files' }).click();
+    await tree.getByRole('listitem', { name: 'seeded' }).getByRole('link', { name: 'Docker' }).click();
+    await expect(tree).toBeHidden();
+    await bar.getByRole('button', { name: 'Outline' }).click();
+    await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Images' }).click();
+    await expect(page.getByRole('complementary', { name: 'About the note' })).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
+      false,
+    );
+  });
+
   test('a person dictates to the chat on a phone: the text lands in the field and is not sent', async ({ page }) => {
     await signIn(page);
     await page.setViewportSize({ width: 390, height: 844 });

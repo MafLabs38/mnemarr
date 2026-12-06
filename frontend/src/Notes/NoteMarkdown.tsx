@@ -8,8 +8,9 @@ import translate from 'Utilities/String/translate';
 
 import { FILE_SCHEME, NOTE_SCHEME, parseFileAddress, parseNoteAddress, UNRESOLVED_SCHEME } from './addresses';
 import MermaidDiagram from './MermaidDiagram';
-import { filePath, headingSlug, type Note, noteAddress } from './notes';
+import { filePath, headingSlug, type Note } from './notes';
 import styles from './Notes.module.css';
+import { useNoteAddress } from './readerScope';
 import remarkCallouts from './remarkCallouts';
 import remarkLineBreaks from './remarkLineBreaks';
 
@@ -52,9 +53,10 @@ function NotePre({ children }: Readonly<{ children?: ReactNode }>) {
 }
 
 function NoteAnchor({ href, children }: Readonly<{ href?: string; children?: ReactNode }>) {
+  const address = useNoteAddress();
   if (href?.startsWith(NOTE_SCHEME)) {
     const target = parseNoteAddress(href);
-    return target ? <Link to={noteAddress(target, target.heading)}>{children}</Link> : <span>{children}</span>;
+    return target ? <Link to={address(target, target.heading)}>{children}</Link> : <span>{children}</span>;
   }
   if (href?.startsWith(UNRESOLVED_SCHEME)) {
     return (
@@ -74,13 +76,21 @@ function NoteAnchor({ href, children }: Readonly<{ href?: string; children?: Rea
   return <span>{children}</span>;
 }
 
+/** The words of an image and the width it asks for: the server writes it in the words, as Obsidian does (`schema.png|700`). */
+function imageAsked(alt: string | undefined): { words: string; width: number | undefined } {
+  const asked = /^(.*)\|(\d{1,4})$/u.exec(alt ?? '');
+  return asked ? { words: asked[1] ?? '', width: Number(asked[2]) } : { words: alt ?? '', width: undefined };
+}
+
 function NoteImage({ src, alt }: Readonly<{ src?: string; alt?: string }>) {
   const note = useNoteBeingRendered();
   const path = src?.startsWith(FILE_SCHEME) ? parseFileAddress(note.sourceId, src) : null;
+  const { words, width } = imageAsked(alt);
   return path ? (
-    <img alt={alt ?? ''} loading="lazy" src={apiUrl(filePath(note.sourceId, path))} />
+    // The page never makes it wider than its column (`max-width` in the style of the note).
+    <img alt={words} loading="lazy" src={apiUrl(filePath(note.sourceId, path))} width={width} />
   ) : (
-    <span className={styles.unresolved}>{translate('ImageNotShown', { name: alt ?? '' })}</span>
+    <span className={styles.unresolved}>{translate('ImageNotShown', { name: words })}</span>
   );
 }
 
