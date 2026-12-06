@@ -1,6 +1,6 @@
 # 0023 — Notes are written through the API, committed to Git, and offered to assistants over MCP
 
-- **Status**: accepted; the "written by hand" clause of point 9 is superseded by [0050](0050-the-mcp-server-is-the-official-sdk-as-portarrs-is.md) (the official SDK)
+- **Status**: accepted; the "written by hand" clause of point 9 is superseded by [0050](0050-the-mcp-server-is-the-official-sdk-as-portarrs-is.md) (the official SDK); the `diverged` refusal of point 8 by [0054](0054-a-diverged-git-source-is-merged-and-its-conflicts-are-settled-by-the-assistant.md) (a diverged source open for writing is merged)
 - **Date**: 2026-11-04
 - **Spec**: D-43 (implements the write side of [ADR 0015](0015-sources-are-read-write-capable.md) and F-MCP-01; builds on D-37, D-39 and D-42)
 

@@ -9,8 +9,9 @@ import { permissions } from 'Session/session';
 import { usePermissions } from 'Session/SessionContext';
 import translate from 'Utilities/String/translate';
 
-import { noteAddress, type NoteSource, useCreateNote } from './notes';
+import { type NoteSource, useCreateNote } from './notes';
 import styles from './Notes.module.css';
+import { useNoteAddress } from './readerScope';
 
 /** The title a new note starts with: the name of its file, without the folder and the extension. */
 function titleOf(path: string): string {
@@ -20,6 +21,7 @@ function titleOf(path: string): string {
 
 function Form({ sources, onCreated }: Readonly<{ sources: ReadonlyArray<NoteSource>; onCreated: () => void }>) {
   const navigate = useNavigate();
+  const address = useNoteAddress();
   const [sourceId, setSourceId] = useState(sources[0]?.id ?? '');
   const [path, setPath] = useState('');
   const create = useCreateNote(sourceId);
@@ -33,7 +35,7 @@ function Form({ sources, onCreated }: Readonly<{ sources: ReadonlyArray<NoteSour
         onSuccess: (result) => {
           setPath('');
           onCreated();
-          navigate(noteAddress({ sourceId, path: result.path }), { state: { outcome: { git: result.git } } });
+          navigate(address({ sourceId, path: result.path }), { state: { outcome: { git: result.git } } });
         },
       },
     );

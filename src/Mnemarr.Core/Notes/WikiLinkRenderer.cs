@@ -59,14 +59,7 @@ internal sealed class WikiLinkRenderer
         switch (MarkdownNotes.Classify(token))
         {
             case WikiKind.Image image:
-                if (_answers is null)
-                {
-                    _embeds.Add(image.File);
-                    return null;
-                }
-
-                var path = _answers.Embeds.GetValueOrDefault(image.File);
-                return $"![{Escape(image.File)}]({(path is null ? UnresolvedScheme : FileScheme + Uri.EscapeDataString(path))})";
+                return RenderImage(image);
             case WikiKind.Note note:
                 // A note shown in place (`![[Other note]]`) is a link here, as it is for the index.
                 var target = NotePaths.FromFolderTarget(_notePath, note.Target);
@@ -86,6 +79,20 @@ internal sealed class WikiLinkRenderer
             default:
                 return null;
         }
+    }
+
+    /// <summary>An embedded image: the first pass only asks for it; the second writes the image, or says that it leads nowhere. The width it asks for travels in its text (`file|700`), as Obsidian writes it.</summary>
+    private string? RenderImage(WikiKind.Image image)
+    {
+        if (_answers is null)
+        {
+            _embeds.Add(image.File);
+            return null;
+        }
+
+        var path = _answers.Embeds.GetValueOrDefault(image.File);
+        var alt = image.Width is { } width ? $"{image.File}|{width}" : image.File;
+        return $"![{Escape(alt)}]({(path is null ? UnresolvedScheme : FileScheme + Uri.EscapeDataString(path))})";
     }
 
     /// <summary>Whether a destination is written in the schemes that only the server writes.</summary>

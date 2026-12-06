@@ -119,7 +119,7 @@ public sealed class SourceTools
 
     [McpServerTool(Name = "sync_source", Title = "Bring a Git source up to date", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
     [McpAccess(Permissions.SourcesManage, Writes = true, SourceTool = true)]
-    [Description("Brings the checkout of a Git source up to date now (a clone or a fast-forward, never a merge), and reads what came in.")]
+    [Description("Brings the checkout of a Git source up to date now (a clone, a fast-forward, or, when both sides changed but not the same files, a merge; when the same file changed on both sides it says so, and get_conflicts and resolve_conflicts settle it), and reads what came in.")]
     public async Task<object> SyncSource([Description("A source name.")] string source, CancellationToken cancellationToken)
     {
         var caller = _callers.Current;

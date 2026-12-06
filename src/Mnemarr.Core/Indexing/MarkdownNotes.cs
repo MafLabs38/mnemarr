@@ -11,7 +11,8 @@ public sealed record WikiToken(string Inner, bool Embedded);
 /// <summary>What a <c>[[...]]</c> or <c>![[...]]</c> is: an embedded image (the file it names), a link to a note (its normalised target and its text), or nothing the index keeps.</summary>
 public abstract record WikiKind
 {
-    public sealed record Image(string File) : WikiKind;
+    /// <summary>An embedded image, and the width in pixels Obsidian lets a note ask for (<c>![[picture.png|700]]</c>); null when it asks for none.</summary>
+    public sealed record Image(string File, int? Width = null) : WikiKind;
 
     public sealed record Note(string Target, string Text, string? Heading = null) : WikiKind;
 
@@ -423,6 +424,16 @@ public static class MarkdownNotes
         return end;
     }
 
+    /// <summary>The width an embedded image asks for: the alias is a number of pixels (<c>700</c>), or two (<c>700x300</c>, the height is left to the picture); anything else asks for none.</summary>
+    private static int? WidthOf(string? alias)
+    {
+        var width = alias is null ? alias : alias.Split('x', 2)[0];
+        return int.TryParse(width, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var pixels) && pixels is > 0 and <= MaxImageWidth ? pixels : null;
+    }
+
+    /// <summary>The widest an image may ask to be: more is a typing mistake, and the page shrinks an image to its column anyway.</summary>
+    private const int MaxImageWidth = 4000;
+
     /// <summary>The target and the text of what is between the brackets: <c>target|text</c>.</summary>
     public static (string Target, string? Alias) Split(string inner)
     {
@@ -440,7 +451,7 @@ public static class MarkdownNotes
         var file = FileOf(target);
         if (token.Embedded && ImageFormats.Is(file))
         {
-            return file.Length is > 0 and <= MaxLength ? new WikiKind.Image(file) : new WikiKind.Nothing();
+            return file.Length is > 0 and <= MaxLength ? new WikiKind.Image(file, WidthOf(alias)) : new WikiKind.Nothing();
         }
 
         if (NormalizeTarget(target) is not { } normalized)

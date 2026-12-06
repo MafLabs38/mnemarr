@@ -10,8 +10,9 @@ import { permissions } from 'Session/session';
 import { usePermissions } from 'Session/SessionContext';
 import translate from 'Utilities/String/translate';
 
-import { noteAddress, useSearch, useSemanticSearchState } from './notes';
+import { useSearch, useSemanticSearchState } from './notes';
 import styles from './Notes.module.css';
+import { useNoteAddress } from './readerScope';
 
 const matchLabels = { keywords: 'MatchKeywords', meaning: 'MatchMeaning', both: 'MatchBoth' } as const;
 
@@ -44,9 +45,10 @@ function MeaningState() {
   );
 }
 
-function Results({ query }: Readonly<{ query: string }>) {
-  const { data: hits, isFetching, isError } = useSearch(query);
+function Results({ query, leaveOut }: Readonly<{ query: string; leaveOut: ReadonlyArray<string> }>) {
+  const { data: hits, isFetching, isError } = useSearch(query, leaveOut);
   const { can } = usePermissions();
+  const address = useNoteAddress();
 
   if (isFetching) {
     return <LoadingIndicator />;
@@ -62,7 +64,7 @@ function Results({ query }: Readonly<{ query: string }>) {
       {hits.map((hit) => (
         <li key={`${hit.sourceId}/${hit.path}/${hit.heading}/${hit.snippet}`}>
           <div className={styles.hitTitle}>
-            {can(permissions.notesRead) ? <Link to={noteAddress(hit)}>{hit.title}</Link> : hit.title}
+            {can(permissions.notesRead) ? <Link to={address(hit)}>{hit.title}</Link> : hit.title}
           </div>
           <div className={styles.hitWhere}>
             {hit.sourceName} · {hit.path}
@@ -76,8 +78,8 @@ function Results({ query }: Readonly<{ query: string }>) {
   );
 }
 
-/** The search over the notes the person may read, by words and by meaning, with each hit leading to its note. */
-export default function SearchPanel() {
+/** The search over the notes the person may read (`leaveOut` names the sources a reader of one kind does not search, the server leaves them out), by words and by meaning, each hit leading to its note. */
+export default function SearchPanel({ leaveOut = [] }: Readonly<{ leaveOut?: ReadonlyArray<string> }>) {
   const [text, setText] = useState('');
   const [asked, setAsked] = useState('');
 
@@ -100,7 +102,7 @@ export default function SearchPanel() {
         <p>{translate('SearchHowExample')}</p>
       </details>
       <MeaningState />
-      {asked && <Results query={asked} />}
+      {asked && <Results leaveOut={leaveOut} query={asked} />}
     </>
   );
 }

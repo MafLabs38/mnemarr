@@ -23,7 +23,7 @@ Direct pushes to `main` and `develop` are blocked for everyone. One vertical (a 
 - **Zero warnings.** The SonarQube rules run in the build and in ESLint, so `dotnet build` and `yarn lint` already say what the quality gate will say. Fix a smell rather than silence it; a justified exception is documented where it is made.
 - Tests at the right level of the pyramid ([TESTING.md](docs/TESTING.md)).
 - Documentation updates (spec, ADR when a decision is made).
-- A self-review with the five review agents of [review-kit](https://github.com/MafLabs38/review-kit) (tests, quality, security, architecture, spec; their rules, `docs/THREAT-MODEL.md` and the notes of `.claude/review/`, [ADR 0048](docs/adr/0048-the-review-agents-come-from-review-kit-and-follow-its-rules.md)): run the `review-vertical` skill before opening the PR.
+- A self-review with the review agents of [review-kit](https://github.com/MafLabs38/review-kit) (their rules, `docs/THREAT-MODEL.md` and the notes of `.claude/review/`, [ADR 0048](docs/adr/0048-the-review-agents-come-from-review-kit-and-follow-its-rules.md)): run the `review-vertical` skill before opening the PR.
 
 ## Development setup
 

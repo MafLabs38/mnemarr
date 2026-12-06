@@ -28,6 +28,9 @@
 
 .main {
   display: grid;
+
+  /* One column that never grows past its panel: a long line of code is scrolled inside its block, not given room. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 12px;
   min-width: 0;
@@ -555,4 +558,201 @@
 .meaningState {
   color: var(--inkMuted);
   font-size: var(--fontSizeMeta);
+}
+
+/* The courses' reader, laid out as an editor is: a bar that is always in view, the files at the left, the note, the outline at the right. */
+.workspace {
+  --toolbarHeight: 48px;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.toolbar {
+  position: sticky;
+  top: var(--headerHeight);
+  z-index: 4;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: var(--toolbarHeight);
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+  background-color: var(--paper);
+}
+
+.toolbarButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radiusMedium);
+  background-color: var(--paperCard);
+  color: var(--inkSoft);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toolbarButton:hover {
+  border-color: var(--hairlineStrong);
+  color: var(--ink);
+}
+
+.toolbarButton[aria-pressed='true'] {
+  border-color: transparent;
+  background-color: var(--accent);
+  color: var(--inkOnAccent);
+}
+
+.toolbarButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.toolbarEnd {
+  margin-left: auto;
+}
+
+.panes {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.paneMain {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* A panel beside the note: pinned under the header and the bar, as tall as what is left of the screen, as wide as the person made it. */
+.pane {
+  position: sticky;
+  top: calc(var(--headerHeight) + var(--toolbarHeight) + 12px);
+  flex: 0 0 var(--paneWidth);
+  width: var(--paneWidth);
+  min-width: 0;
+  height: calc(100vh - var(--headerHeight) - var(--toolbarHeight) - 24px);
+}
+
+/* What scrolls is inside the panel, not the panel: the edge that is dragged sits outside it, and a scrolling box would cut it off. */
+.paneScroll {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.pane .side {
+  position: static;
+  height: 100%;
+  max-height: none;
+}
+
+/* The edge of a panel, taken by a pointer, a finger or the keyboard to change its width. */
+.resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 10px;
+  border-radius: var(--radiusSmall);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizerRight {
+  right: -13px;
+}
+
+.resizerLeft {
+  left: -13px;
+}
+
+.resizer:hover,
+.resizer:focus-visible {
+  background-color: var(--accent);
+  outline: none;
+}
+
+/* On a narrow screen (a tablet held upright) a panel is a drawer over the note, under the bar, and the rest of the page is a button that shuts it. */
+.drawerLeft,
+.drawerRight {
+  position: fixed;
+  top: calc(var(--headerHeight) + var(--toolbarHeight));
+  bottom: 0;
+  z-index: 8;
+  width: min(var(--paneWidth), 88vw);
+  height: auto;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  background-color: var(--paperWarm);
+  box-shadow: 0 0 24px rgb(0 0 0 / 40%);
+}
+
+.drawerLeft {
+  left: 0;
+}
+
+.drawerRight {
+  right: 0;
+}
+
+.backdrop {
+  position: fixed;
+  inset: calc(var(--headerHeight) + var(--toolbarHeight)) 0 0;
+  z-index: 7;
+  border: 0;
+  background-color: rgb(0 0 0 / 45%);
+  cursor: pointer;
+}
+
+.courseSide {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  font-size: 0.92em;
+}
+
+.outline h2 {
+  margin-top: 0;
+}
+
+.outline ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outline a {
+  display: block;
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
+  border-radius: var(--radiusSmall);
+}
+
+.courseSide .backlinks {
+  margin-top: 0;
+  padding-top: 12px;
+}
+
+/* A finger is not a pointer: bigger targets for the bar, the files, the outline and the links of a note. */
+@media (pointer: coarse) {
+  .toolbarButton {
+    min-height: 44px;
+  }
+
+  .workspace .row,
+  .outline a {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .workspace .markdown a {
+    padding-block: 3px;
+  }
 }

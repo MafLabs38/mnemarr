@@ -6,6 +6,9 @@ namespace Mnemarr.Core.Git;
 /// <summary>What happened to a change once it was committed: pushed, or the fixed code of why it was not (the commit is kept, and is pushed by a later sync).</summary>
 public sealed record GitPublish(bool Pushed, string? Error);
 
+/// <summary>What settling the conflicts of a source did: the commit it is at now, what became of the push, and what reading the merged notes found.</summary>
+public sealed record ResolveReport(string Head, GitPublish Git, IndexReport? Index);
+
 /// <summary>What a sync of a source did: how its checkout changed, where it is now, and what the pass over it that followed found.</summary>
 public sealed record SourceSyncReport(GitSyncAction Action, string Head, IndexReport? Index);
 
@@ -15,6 +18,8 @@ public sealed record SourceSyncReport(GitSyncAction Action, string Head, IndexRe
 /// </summary>
 public sealed class SourceSync
 {
+    private const string NotARepository = "This source is a folder, not a Git repository.";
+
     private readonly IGitEngine _engine;
     private readonly GitPolicy _policy;
     private readonly SourceIndexer _indexer;
@@ -39,7 +44,7 @@ public sealed class SourceSync
     /// <param name="cancellationToken">Stops the sync.</param>
     public async Task<SourceSyncReport> SyncAsync(Source source, bool waitForTurn, CancellationToken cancellationToken)
     {
-        var repository = source.Repository ?? throw new RejectedException(Problem.Invalid, "This source is a folder, not a Git repository.");
+        var repository = source.Repository ?? throw new RejectedException(Problem.Invalid, NotARepository);
         var gate = _locks.Of(source.Id);
         if (!await gate.WaitAsync(waitForTurn ? Timeout.InfiniteTimeSpan : TimeSpan.Zero, cancellationToken))
         {
@@ -53,7 +58,7 @@ public sealed class SourceSync
             // A host that answers slowly holds this source for this long and no longer: the next interval tries again.
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(_policy.SyncTimeout);
-            (result, pushFailure) = await Task.Run(() => Run(source, repository, cancellationToken, timeout.Token), CancellationToken.None);
+            (result, pushFailure) = await Task.Run(() => Guarded(source, repository, cancellationToken, timeout.Token, conflictsAreFailures: true, (url, branch, folder, secret, token) => SyncAndPush(source, url, branch, folder, secret, token)), CancellationToken.None);
         }
         finally
         {
@@ -78,67 +83,36 @@ public sealed class SourceSync
         return new SourceSyncReport(result.Action, result.Head, index);
     }
 
-    private (GitSyncResult Synced, string? PushFailure) Run(Source source, GitRepository repository, CancellationToken stopped, CancellationToken timedOut)
+    private (GitSyncResult Synced, string? PushFailure) SyncAndPush(Source source, string url, string? branch, string folder, GitSecret? secret, CancellationToken timedOut)
     {
-        var folder = FolderOf(source);
-        try
+        var synced = _engine.Sync(url, branch, folder, secret, MergeAs(source), timedOut);
+        if (source.Mode != SourceMode.ReadWrite)
         {
-            var url = GitPolicy.Address(repository.Url);
-            // The operator's list of hosts is read again at each sync: narrowing it stops the sources that were declared for a host that is out.
-            _policy.CheckHost(new Uri(url).Host);
-            var secret = SecretFor(repository, url);
-            var branch = GitPolicy.Branch(repository.Branch);
-            var synced = _engine.Sync(url, branch, folder, secret, timedOut);
-            if (source.Mode != SourceMode.ReadWrite)
-            {
-                return (synced, null);
-            }
-
-            try
-            {
-                // A commit that could not be pushed when it was made (the host was down) is pushed now.
-                _engine.Push(url, branch, folder, secret, timedOut);
-            }
-            catch (GitSyncException ex)
-            {
-                // The pull has been done: it is not undone by a push that was refused.
-                return (synced, ex.Code);
-            }
-
             return (synced, null);
         }
-        catch (OperationCanceledException) when (!stopped.IsCancellationRequested)
+
+        try
         {
-            Failed(source, GitFailure.Unreachable);
-            throw new RejectedException(Problem.Conflict, MessageOf(GitFailure.Unreachable));
+            // A commit that could not be pushed when it was made (the host was down) is pushed now.
+            _engine.Push(url, branch, folder, secret, timedOut);
         }
         catch (GitSyncException ex)
         {
-            Failed(source, ex.Code);
-            throw new RejectedException(Problem.Conflict, MessageOf(ex.Code));
+            // The pull has been done: it is not undone by a push that was refused.
+            return (synced, ex.Code);
         }
-        catch (RejectedException)
-        {
-            // The address is not what the policy allows any more (the hosts were narrowed, a row was edited).
-            Failed(source, GitFailure.HostNotAllowed);
-            throw new RejectedException(Problem.Conflict, MessageOf(GitFailure.HostNotAllowed));
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Anything else (the disk refused, the library failed in a way that has no code): said by a code, with nothing of the path or the message.
-            Failed(source, GitFailure.Failed);
-            throw new RejectedException(Problem.Conflict, MessageOf(GitFailure.Failed));
-        }
+
+        return (synced, null);
     }
 
     /// <summary>
     /// Brings the checkout up to date before a note is written (D-35: write after bringing the working copy up to date), so that the push that
-    /// follows is a fast-forward. The caller holds the lock of the source. A checkout that has diverged refuses the write (nothing is piled on a
-    /// branch that cannot be pushed); a host that cannot be reached does not: the change is committed and pushed by a later sync.
+    /// follows is a fast-forward. The caller holds the lock of the source. A checkout that has diverged is merged with the remote (ADR 0054); when a file was changed
+    /// on both sides the write is refused (nothing is piled on a branch that cannot be pushed); a host that cannot be reached does not refuse it: the change is committed and pushed by a later sync.
     /// </summary>
     public async Task BringUpToDateAsync(Source source, CancellationToken cancellationToken)
     {
-        var repository = source.Repository ?? throw new RejectedException(Problem.Invalid, "This source is a folder, not a Git repository.");
+        var repository = source.Repository ?? throw new RejectedException(Problem.Invalid, NotARepository);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(_policy.WriteTimeout);
         GitSyncResult? synced = null;
@@ -151,12 +125,12 @@ public sealed class SourceSync
         var branch = GitPolicy.Branch(repository.Branch);
         try
         {
-            synced = await Task.Run(() => _engine.Sync(url, branch, folder, secret, timeout.Token), CancellationToken.None);
+            synced = await Task.Run(() => _engine.Sync(url, branch, folder, secret, MergeAs(source), timeout.Token), CancellationToken.None);
         }
-        catch (GitSyncException ex) when (ex.Code == GitFailure.Diverged)
+        catch (GitSyncException ex) when (ex.Code is GitFailure.Diverged or GitFailure.MergeConflict)
         {
             Failed(source, ex.Code);
-            throw new RejectedException(Problem.Conflict, "The checkout and the remote branch have diverged: nothing was written. Bring the checkout back in line with the remote first.");
+            throw new RejectedException(Problem.Conflict, $"{MessageOf(ex.Code)} Nothing was written.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -182,7 +156,7 @@ public sealed class SourceSync
     /// </summary>
     public GitPublish Publish(Source source, string message, string actor, IReadOnlyCollection<string> paths, CancellationToken cancellationToken)
     {
-        var repository = source.Repository ?? throw new RejectedException(Problem.Invalid, "This source is a folder, not a Git repository.");
+        var repository = source.Repository ?? throw new RejectedException(Problem.Invalid, NotARepository);
         try
         {
             var folder = FolderOf(source);
@@ -213,6 +187,107 @@ public sealed class SourceSync
         {
             Failed(source, GitFailure.Failed);
             return new GitPublish(false, GitFailure.Failed);
+        }
+    }
+
+    /// <summary>The account a merge commit is made under: a source that is written (by people, assistants, or the checkout itself) is merged; one that is only read keeps refusing a divergence.</summary>
+    private GitAuthor? MergeAs(Source source) => source.Mode == SourceMode.ReadWrite ? new GitAuthor("mnemarr", _policy.CommitEmail) : null;
+
+    /// <summary>The files that stop the checkout of a source and its remote branch from being merged, in their three versions (none when they merge). Reads the remote; changes nothing.</summary>
+    public async Task<GitConflicts> ConflictsAsync(Source source, CancellationToken cancellationToken)
+    {
+        var repository = source.Repository ?? throw new RejectedException(Problem.Invalid, NotARepository);
+        return await HeldAsync(source, repository, cancellationToken, (url, branch, folder, secret, token) => _engine.Conflicts(url, branch, folder, secret, token));
+    }
+
+    /// <summary>
+    /// Settles the conflicts of a source with the text the caller gives for each file (null removes it): one merge commit with the two parents, pushed as a fast-forward, then read. Refused with
+    /// nothing changed when the remote moved since the files were read or when the files given are not the ones that stop the merge. A push that fails keeps the commit (the next sync pushes it).
+    /// </summary>
+    public async Task<ResolveReport> ResolveAsync(Source source, string expectedRemote, IReadOnlyDictionary<string, string?> resolutions, string actor, CancellationToken cancellationToken)
+    {
+        var repository = source.Repository ?? throw new RejectedException(Problem.Invalid, NotARepository);
+        var author = new GitAuthor(string.IsNullOrWhiteSpace(actor) ? "mnemarr" : actor, _policy.CommitEmail);
+        var (head, pushFailure) = await HeldAsync(source, repository, cancellationToken, (url, branch, folder, secret, token) =>
+        {
+            var merged = _engine.Resolve(url, branch, folder, secret, new GitResolution(expectedRemote, resolutions, $"Settle the conflicts of {resolutions.Count} note(s) with the remote branch", author), token);
+            try
+            {
+                _engine.Push(url, branch, folder, secret, token);
+                return (merged.Head, (string?)null);
+            }
+            catch (GitSyncException ex)
+            {
+                // The merge is done and kept: a push that was refused is said, and a later sync pushes it.
+                return (merged.Head, ex.Code);
+            }
+        });
+        if (pushFailure is null)
+        {
+            _outcomes.Succeeded(source.Id, _clock.GetUtcNow(), head);
+        }
+        else
+        {
+            Failed(source, pushFailure);
+        }
+
+        return new ResolveReport(head, new GitPublish(pushFailure is null, pushFailure), await _indexer.IndexAsync(source, cancellationToken));
+    }
+
+    /// <summary>Does what needs the repository under the lock of the source (without waiting for it), with the address, the credential and the folder checked as for a sync, and the failures told in fixed words.</summary>
+    private async Task<T> HeldAsync<T>(Source source, GitRepository repository, CancellationToken cancellationToken, Func<string, string?, string, GitSecret?, CancellationToken, T> work)
+    {
+        var gate = _locks.Of(source.Id);
+        if (!await gate.WaitAsync(TimeSpan.Zero, cancellationToken))
+        {
+            throw new RejectedException(Problem.Busy, "This source is being synchronised or read: try again in a moment.", TimeSpan.FromSeconds(5));
+        }
+
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(_policy.SyncTimeout);
+            return await Task.Run(() => Guarded(source, repository, cancellationToken, timeout.Token, conflictsAreFailures: false, work), CancellationToken.None);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private T Guarded<T>(Source source, GitRepository repository, CancellationToken stopped, CancellationToken timedOut, bool conflictsAreFailures, Func<string, string?, string, GitSecret?, CancellationToken, T> work)
+    {
+        var folder = FolderOf(source);
+        try
+        {
+            var url = GitPolicy.Address(repository.Url);
+            _policy.CheckHost(new Uri(url).Host);
+            return work(url, GitPolicy.Branch(repository.Branch), folder, SecretFor(repository, url), timedOut);
+        }
+        catch (OperationCanceledException) when (!stopped.IsCancellationRequested)
+        {
+            Failed(source, GitFailure.Unreachable);
+            throw new RejectedException(Problem.Conflict, MessageOf(GitFailure.Unreachable));
+        }
+        catch (GitSyncException ex)
+        {
+            // A sync that stops at a conflict is a failure the source shows; a conflict that was read, or a resolution that was refused, is not: only the host, the credential and the checkout are.
+            if (conflictsAreFailures || ex.Code is not (GitFailure.MergeConflict or GitFailure.RemoteMoved or GitFailure.NoConflict))
+            {
+                Failed(source, ex.Code);
+            }
+
+            throw new RejectedException(Problem.Conflict, MessageOf(ex.Code));
+        }
+        catch (RejectedException)
+        {
+            Failed(source, GitFailure.HostNotAllowed);
+            throw new RejectedException(Problem.Conflict, MessageOf(GitFailure.HostNotAllowed));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Failed(source, GitFailure.Failed);
+            throw new RejectedException(Problem.Conflict, MessageOf(GitFailure.Failed));
         }
     }
 
@@ -254,6 +329,9 @@ public sealed class SourceSync
         GitFailure.Unreachable => "The host could not be reached.",
         GitFailure.BranchNotFound => "The branch is not in the repository.",
         GitFailure.Diverged => "The checkout and the remote branch have diverged: nothing was changed.",
+        GitFailure.MergeConflict => "The checkout and the remote branch changed the same files: nothing was changed. Read the conflicts and settle them.",
+        GitFailure.RemoteMoved => "The remote branch moved since the conflicts were read: read them again.",
+        GitFailure.NoConflict => "The checkout and the remote branch have not diverged, or merge by themselves: nothing to settle (a sync merges them).",
         GitFailure.LocalChanges => "The checkout has changes that are not committed: nothing was changed.",
         GitFailure.FolderNotEmpty => "The folder of the source is not empty and is not a checkout: Mnemarr does not clone over what is there.",
         GitFailure.DifferentRepository => "The folder of the source is the checkout of another repository.",
