@@ -955,6 +955,52 @@ test.describe('smoke @smoke', () => {
     await expect(page.getByRole('region', { name: 'Backlinks' }).getByRole('link', { name: 'Docker' })).toBeVisible();
   });
 
+  test('a person reads a course the way Obsidian shows it: the courses only, an outline beside the note, links that stay there, and files that fold away on a tablet', async ({
+    page,
+  }) => {
+    await signIn(page, '/sources');
+    for (const name of ['seeded', 'memory']) {
+      const row = page.getByRole('row', { name: new RegExp(name) });
+      await row.getByRole('button', { name: `Index now for ${name}` }).click();
+      await expect(row.getByRole('status')).toBeVisible();
+    }
+    await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Courses' }).click();
+
+    // Only the knowledge vaults are in the tree: the memory is not a course.
+    const tree = page.getByRole('navigation', { name: 'Notes' });
+    await expect(tree.getByRole('listitem', { name: 'seeded' })).toBeVisible();
+    await expect(tree.getByRole('listitem', { name: 'memory' })).toHaveCount(0);
+    await tree.getByRole('listitem', { name: 'seeded' }).getByRole('link', { name: 'Docker' }).click();
+    await expect(page).toHaveURL(/\/courses\?source=/);
+
+    // The outline is beside the note, a click leads to the heading, and the backlinks are there too (not under the text).
+    const side = page.getByRole('complementary', { name: 'About the note' });
+    await side.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Images' }).click();
+    await expect(page).toHaveURL(/#images$/);
+    await expect(
+      side.getByRole('region', { name: 'Backlinks' }).getByRole('link', { name: 'A decision' }),
+    ).toBeVisible();
+    await expect(page.getByRole('article').getByRole('region', { name: 'Backlinks' })).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // A link to another note keeps the person in the courses.
+    await page.getByRole('article').getByRole('link', { name: 'decision', exact: true }).click();
+    await expect(page).toHaveURL(/\/courses\?source=/);
+    await expect(page.getByRole('heading', { name: 'A decision' })).toBeVisible();
+
+    // On a tablet held upright the files fold away, and open with a button.
+    await page.setViewportSize({ width: 834, height: 1112 });
+    await expect(tree).toBeHidden();
+    await page.getByRole('button', { name: 'Show the files' }).click();
+    await expect(tree).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await tree.getByRole('listitem', { name: 'seeded' }).getByRole('link', { name: 'Docker' }).click();
+    await expect(tree).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
+      false,
+    );
+  });
+
   test('a person dictates to the chat on a phone: the text lands in the field and is not sent', async ({ page }) => {
     await signIn(page);
     await page.setViewportSize({ width: 390, height: 844 });

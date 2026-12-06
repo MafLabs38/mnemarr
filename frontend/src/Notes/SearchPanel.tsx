@@ -10,8 +10,9 @@ import { permissions } from 'Session/session';
 import { usePermissions } from 'Session/SessionContext';
 import translate from 'Utilities/String/translate';
 
-import { noteAddress, useSearch, useSemanticSearchState } from './notes';
+import { useSearch, useSemanticSearchState } from './notes';
 import styles from './Notes.module.css';
+import { useNoteAddress } from './readerScope';
 
 const matchLabels = { keywords: 'MatchKeywords', meaning: 'MatchMeaning', both: 'MatchBoth' } as const;
 
@@ -44,9 +45,11 @@ function MeaningState() {
   );
 }
 
-function Results({ query }: Readonly<{ query: string }>) {
-  const { data: hits, isFetching, isError } = useSearch(query);
+function Results({ query, only }: Readonly<{ query: string; only: ReadonlySet<string> | null }>) {
+  const { data: found, isFetching, isError } = useSearch(query);
   const { can } = usePermissions();
+  const address = useNoteAddress();
+  const hits = only ? found?.filter((hit) => only.has(hit.sourceId)) : found;
 
   if (isFetching) {
     return <LoadingIndicator />;
@@ -62,7 +65,7 @@ function Results({ query }: Readonly<{ query: string }>) {
       {hits.map((hit) => (
         <li key={`${hit.sourceId}/${hit.path}/${hit.heading}/${hit.snippet}`}>
           <div className={styles.hitTitle}>
-            {can(permissions.notesRead) ? <Link to={noteAddress(hit)}>{hit.title}</Link> : hit.title}
+            {can(permissions.notesRead) ? <Link to={address(hit)}>{hit.title}</Link> : hit.title}
           </div>
           <div className={styles.hitWhere}>
             {hit.sourceName} · {hit.path}
@@ -76,8 +79,8 @@ function Results({ query }: Readonly<{ query: string }>) {
   );
 }
 
-/** The search over the notes the person may read, by words and by meaning, with each hit leading to its note. */
-export default function SearchPanel() {
+/** The search over the notes the person may read (`only` keeps to some sources, in a reader of one kind), by words and by meaning, each hit leading to its note. */
+export default function SearchPanel({ only = null }: Readonly<{ only?: ReadonlySet<string> | null }>) {
   const [text, setText] = useState('');
   const [asked, setAsked] = useState('');
 
@@ -100,7 +103,7 @@ export default function SearchPanel() {
         <p>{translate('SearchHowExample')}</p>
       </details>
       <MeaningState />
-      {asked && <Results query={asked} />}
+      {asked && <Results only={only} query={asked} />}
     </>
   );
 }

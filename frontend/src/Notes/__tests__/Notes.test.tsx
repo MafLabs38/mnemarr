@@ -401,6 +401,21 @@ describe('Notes', () => {
       expect(screen.getByText('Image not shown: missing.png')).toBeInTheDocument();
     });
 
+    it('gives an image the width its note asked for, and keeps the words of the image without it', async () => {
+      server(
+        noteWith('', {
+          rendered:
+            '![plan.png|700](mnemarr-file:devops%2Fplan.png) ![wide.png|99999999](mnemarr-file:devops%2Fwide.png)',
+        }),
+      );
+      const { container } = renderWithProviders(<Notes />, open, readerSession);
+
+      await screen.findByAltText('plan.png');
+
+      expect(screen.getByAltText('plan.png')).toHaveAttribute('width', '700');
+      expect(container.querySelectorAll('img')[1]).not.toHaveAttribute('width');
+    });
+
     it('does not follow an address of the server that the note wrote itself, and nothing that leaves the source', async () => {
       server(
         noteWith('', {

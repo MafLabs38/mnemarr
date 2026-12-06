@@ -84,10 +84,14 @@ export interface NoteListing {
 }
 
 /** The address of the reader for a note: the one place it is built, so that every link to a note goes the same way. */
-export function noteAddress(note: Pick<NoteRef, 'sourceId' | 'path'>, heading?: string | null): string {
+export function noteAddress(
+  note: Pick<NoteRef, 'sourceId' | 'path'>,
+  heading?: string | null,
+  base: '/notes' | '/courses' = '/notes',
+): string {
   const params = new URLSearchParams({ source: note.sourceId, path: note.path });
   const fragment = heading ? `#${encodeURIComponent(heading)}` : '';
-  return `/notes?${params.toString()}${fragment}`;
+  return `${base}?${params.toString()}${fragment}`;
 }
 
 /** The id of a heading, so that a link can lead to it: the rule of the server (`Headings.Slug`), which writes the links. */

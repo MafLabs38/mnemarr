@@ -7,8 +7,9 @@ import TextField from 'Components/Form/TextField';
 import translate from 'Utilities/String/translate';
 
 import NoteEditor from './NoteEditor';
-import { type GitPublish, type Note, noteAddress, useDeleteNote, useRenameNote } from './notes';
+import { type GitPublish, type Note, useDeleteNote, useRenameNote } from './notes';
 import styles from './Notes.module.css';
+import { useNoteAddress, useReaderScope } from './readerScope';
 
 type Mode = 'view' | 'edit' | 'rename';
 
@@ -21,6 +22,7 @@ export function PushNotice({ git }: Readonly<{ git: GitPublish | null | undefine
 
 function RenameForm({ note, onDone }: Readonly<{ note: Note; onDone: () => void }>) {
   const navigate = useNavigate();
+  const address = useNoteAddress();
   const rename = useRenameNote(note.sourceId);
   const [to, setTo] = useState(note.path);
 
@@ -31,7 +33,7 @@ function RenameForm({ note, onDone }: Readonly<{ note: Note; onDone: () => void 
       {
         onSuccess: (result) => {
           onDone();
-          navigate(noteAddress({ sourceId: note.sourceId, path: result.path }), {
+          navigate(address({ sourceId: note.sourceId, path: result.path }), {
             state: { outcome: { git: result.git, notesNotRewritten: result.notesNotRewritten } },
           });
         },
@@ -58,6 +60,7 @@ function RenameForm({ note, onDone }: Readonly<{ note: Note; onDone: () => void 
 /** What a person may do to a note that is open for writing: edit it, move it (its links follow), remove it. */
 export default function NoteActions({ note }: Readonly<{ note: Note }>) {
   const navigate = useNavigate();
+  const { base } = useReaderScope();
   const [mode, setMode] = useState<Mode>('view');
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<GitPublish | null>(null);
@@ -96,7 +99,7 @@ export default function NoteActions({ note }: Readonly<{ note: Note }>) {
           onClick={() =>
             confirming
               ? remove.mutate(note.version, {
-                  onSuccess: (result) => navigate('/notes', { state: { outcome: { git: result.git } } }),
+                  onSuccess: (result) => navigate(base, { state: { outcome: { git: result.git } } }),
                 })
               : setConfirming(true)
           }

@@ -12,8 +12,10 @@ import { kindLook } from './kinds';
 import NoteActions from './NoteActions';
 import NoteMarkdown from './NoteMarkdown';
 import NotePages from './NotePages';
-import { noteAddress, noteToRead, useNote } from './notes';
+import { type Note, noteToRead, useNote } from './notes';
 import styles from './Notes.module.css';
+import { outlineOf } from './outline';
+import { useNoteAddress, useReaderScope } from './readerScope';
 import RightsBanner from './RightsBanner';
 
 /** Whether the text of the note already shows its title as a level-one heading (that is where the title comes from). */
@@ -27,11 +29,66 @@ function pageOf(value: string | null): number {
   return Number.isInteger(page) && page > 0 ? page : 0;
 }
 
-/** One note: its title, where it is, its text, and the notes that link to it. */
+/** The notes that link to this one. */
+function Backlinks({ note }: Readonly<{ note: Note }>) {
+  const address = useNoteAddress();
+  return (
+    <section aria-label={translate('Backlinks')} className={styles.backlinks}>
+      <h2 className={styles.backlinksTitle}>{translate('Backlinks')}</h2>
+      {note.backlinks.length === 0 ? (
+        <p className={styles.hint}>{translate('NoBacklinks')}</p>
+      ) : (
+        <ul>
+          {note.backlinks.map((backlink) => (
+            <li key={`${backlink.sourceId}/${backlink.path}`}>
+              <Link to={address(backlink)}>{backlink.title}</Link>
+              <span className={styles.hint}>
+                {' '}
+                · {backlink.sourceName} · {backlink.path}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {note.backlinksTotal > note.backlinks.length && (
+        <p className={styles.hint}>
+          {translate('BacklinksCut', { shown: note.backlinks.length, total: note.backlinksTotal })}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** What Obsidian shows beside a note: its outline (a click leads to the heading), then the notes that link to it. */
+function NoteSide({ note }: Readonly<{ note: Note }>) {
+  const address = useNoteAddress();
+  const outline = outlineOf(note.markdown).filter((entry) => entry.slug !== '');
+  const top = Math.min(...outline.map((entry) => entry.level));
+  return (
+    <aside aria-label={translate('AboutTheNote')} className={styles.courseSide}>
+      {outline.length > 0 && (
+        <nav aria-label={translate('OnThisPage')} className={styles.outline}>
+          <h2 className={styles.backlinksTitle}>{translate('OnThisPage')}</h2>
+          <ul>
+            {outline.map((entry, index) => (
+              <li key={`${entry.slug}-${index}`} style={{ paddingLeft: `${(entry.level - top) * 12}px` }}>
+                <Link to={address(note, entry.slug)}>{entry.text}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      <Backlinks note={note} />
+    </aside>
+  );
+}
+
+/** One note: its title, where it is, its text, and the notes that link to it (in a course reader, beside it). */
 export default function NoteView({ sourceId, path }: Readonly<{ sourceId: string; path: string }>) {
   const [params] = useSearchParams();
   const { data: note, isPending, error } = useNote(sourceId, path, pageOf(params.get('page')));
   const { hash } = useLocation();
+  const course = useReaderScope().kind !== null;
   const article = useRef<HTMLElement>(null);
   const shownPage = note?.page ?? -1;
 
@@ -66,7 +123,7 @@ export default function NoteView({ sourceId, path }: Readonly<{ sourceId: string
       </Alert>
     );
   }
-  return (
+  const card = (
     <article ref={article} className={`${styles.noteCard} ${styles[kindLook[note.sourceKind].className] ?? ''}`}>
       <header className={styles.noteHeader}>
         <KindBadge kind={note.sourceKind} />
@@ -84,29 +141,15 @@ export default function NoteView({ sourceId, path }: Readonly<{ sourceId: string
       <NoteActions key={note.version} note={note} />
       <NoteMarkdown note={note} />
       <NotePages label={translate('PagesOfTheNoteEnd')} note={note} />
-      <section aria-label={translate('Backlinks')} className={styles.backlinks}>
-        <h2 className={styles.backlinksTitle}>{translate('Backlinks')}</h2>
-        {note.backlinks.length === 0 ? (
-          <p className={styles.hint}>{translate('NoBacklinks')}</p>
-        ) : (
-          <ul>
-            {note.backlinks.map((backlink) => (
-              <li key={`${backlink.sourceId}/${backlink.path}`}>
-                <Link to={noteAddress(backlink)}>{backlink.title}</Link>
-                <span className={styles.hint}>
-                  {' '}
-                  · {backlink.sourceName} · {backlink.path}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {note.backlinksTotal > note.backlinks.length && (
-          <p className={styles.hint}>
-            {translate('BacklinksCut', { shown: note.backlinks.length, total: note.backlinksTotal })}
-          </p>
-        )}
-      </section>
+      {!course && <Backlinks note={note} />}
     </article>
+  );
+  return course ? (
+    <div className={styles.courseBody}>
+      {card}
+      <NoteSide note={note} />
+    </div>
+  ) : (
+    card
   );
 }

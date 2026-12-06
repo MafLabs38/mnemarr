@@ -43,6 +43,22 @@ public sealed class NoteReaderFixture : NotesFixtureBase
         rendered.Should().Contain("![hidden.png](mnemarr-unresolved:)").And.Contain("![nowhere.png](mnemarr-unresolved:)");
     }
 
+    [Theory]
+    [InlineData("![[plan.png|700]]", "![plan.png|700](mnemarr-file:plan.png)")]
+    [InlineData("![[plan.png|700x300]]", "![plan.png|700](mnemarr-file:plan.png)")]
+    [InlineData("![[plan.png|a caption]]", "![plan.png](mnemarr-file:plan.png)")]
+    [InlineData("![[plan.png|0]]", "![plan.png](mnemarr-file:plan.png)")]
+    [InlineData("![[plan.png|99999]]", "![plan.png](mnemarr-file:plan.png)")]
+    [InlineData("![[plan.png|-5]]", "![plan.png](mnemarr-file:plan.png)")]
+    public async Task should_carry_the_width_an_embedded_image_asks_for_and_ignore_anything_that_is_not_a_sensible_one(string written, string expected)
+    {
+        var source = await SourceWithAsync("courses", ("a.md", written));
+        TestWorkspace.Write(Path.Combine(Workspace.SourcesFolder, "courses"), "plan.png", "image");
+        await ReindexAsync(source);
+
+        Reader.Read(source.Id, "a.md", SourceScope.All).Rendered.Should().Contain(expected);
+    }
+
     [Fact]
     public async Task should_rewrite_the_links_of_a_note_to_where_they_lead_and_leave_code_and_what_names_nothing_as_it_is()
     {
