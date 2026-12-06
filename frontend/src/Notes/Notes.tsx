@@ -7,17 +7,18 @@ import LoadingIndicator from 'Components/LoadingIndicator';
 import PageContent from 'Components/Page/PageContent';
 import PageContentBody from 'Components/Page/PageContentBody';
 import PageHeading from 'Components/Page/PageHeading';
-import { icons } from 'Helpers/Props/icons';
 import { permissions } from 'Session/session';
 import { usePermissions } from 'Session/SessionContext';
 import translate from 'Utilities/String/translate';
 
+import CoursePanes from './CoursePanes';
+import CourseSide from './CourseSide';
 import NewNote from './NewNote';
 import { PushNotice } from './NoteActions';
 import { noteAddress, type NoteEntry, outcomeOf, useNoteTree } from './notes';
 import styles from './Notes.module.css';
 import NoteTree from './NoteTree';
-import NoteView from './NoteView';
+import NoteView, { pageOf } from './NoteView';
 import { NOTES_SCOPE, type ReaderScope, ReaderScopeProvider } from './readerScope';
 import SearchPanel from './SearchPanel';
 
@@ -51,9 +52,6 @@ export function NotesReader({ scope }: Readonly<{ scope: ReaderScope }>) {
   const path = params.get('path');
   const outcome = outcomeOf(useLocation().state);
   const [filter, setFilter] = useState('');
-  // The files are open for the note they were opened on: choosing another note shuts them again, with no state to put back.
-  const [filesOpenFor, setFilesOpenFor] = useState<string | null>(null);
-  const filesOpen = filesOpenFor === `${source}/${path}`;
   const tree = useNoteTree();
   // A reader of one kind keeps to its sources: what it lists, what it searches and where a note may be made.
   const sources = useMemo(
@@ -90,72 +88,86 @@ export function NotesReader({ scope }: Readonly<{ scope: ReaderScope }>) {
   const title = translate(course ? 'Courses' : 'Notes');
   const noVault = course && tree.data !== undefined && sources.length === 0;
 
+  const noteKey = source && path ? `${source}/${path}` : 'none';
+
+  // What the two layouts share: the tree with what goes with it, and the search with the note.
+  const explorer = (
+    <div className={styles.side}>
+      <div className={styles.sideTools}>
+        <TextField
+          label={translate('FilterNotes')}
+          onChange={(event) => setFilter(event.target.value)}
+          value={filter}
+        />
+        {can(permissions.notesWrite) && tree.data && <NewNote sources={sources} />}
+      </div>
+      {tree.isPending && <LoadingIndicator />}
+      {tree.isError && <Alert>{translate('NotesError')}</Alert>}
+      {tree.data && (
+        <NoteTree
+          entries={entries}
+          filtering={words !== ''}
+          selected={source && path ? `${source}/${path}` : null}
+          sources={sources}
+        />
+      )}
+      {tree.data && !course && tree.data.total > tree.data.notes.length && (
+        <p className={styles.hint}>{translate('TreeCut', { shown: tree.data.notes.length, total: tree.data.total })}</p>
+      )}
+    </div>
+  );
+  const main = (
+    <div className={styles.main}>
+      {can(permissions.search) && (
+        <section aria-label={translate('Search')} className={styles.searchBar}>
+          <SearchPanel only={course ? sourceIds : null} />
+        </section>
+      )}
+      <PushNotice git={outcome?.git} />
+      {outcome?.notesNotRewritten ? (
+        <p className={styles.hint}>{translate('LinksLeftElsewhere', { count: outcome.notesNotRewritten })}</p>
+      ) : null}
+      {source && path ? (
+        <NoteView key={noteKey} path={path} sourceId={source} />
+      ) : (
+        <p className={styles.hint}>{translate('SelectANote')}</p>
+      )}
+    </div>
+  );
+
+  let body = (
+    <div className={styles.layout}>
+      {explorer}
+      {main}
+    </div>
+  );
+  if (course) {
+    body = (
+      <CoursePanes
+        explorer={explorer}
+        main={main}
+        noteKey={noteKey}
+        renderSide={(onNavigate) =>
+          source && path ? (
+            <CourseSide onNavigate={onNavigate} page={pageOf(params.get('page'))} path={path} sourceId={source} />
+          ) : null
+        }
+      />
+    );
+  }
+
   return (
     <ReaderScopeProvider value={scope}>
       <PageContent title={title}>
         <PageContentBody>
           <PageHeading scope={title} title={title} />
-          {noVault && (
+          {noVault ? (
             <p className={styles.hint}>
               {translate('NoCourseVault')}{' '}
               {can(permissions.sourcesManage) && <Link to="/sources">{translate('NoCourseVaultAdd')}</Link>}
             </p>
-          )}
-          {course && !noVault && (
-            <button
-              aria-controls="course-files"
-              aria-expanded={filesOpen}
-              className={styles.filesToggle}
-              onClick={() => setFilesOpenFor(filesOpen ? null : `${source}/${path}`)}
-              type="button"
-            >
-              <icons.FOLDER aria-hidden="true" size={16} /> {translate(filesOpen ? 'HideFiles' : 'ShowFiles')}
-            </button>
-          )}
-          {!noVault && (
-            <div className={`${styles.layout} ${course ? styles.courseLayout : ''}`}>
-              <div className={`${styles.side} ${filesOpen ? styles.sideOpen : ''}`} id="course-files">
-                <div className={styles.sideTools}>
-                  <TextField
-                    label={translate('FilterNotes')}
-                    onChange={(event) => setFilter(event.target.value)}
-                    value={filter}
-                  />
-                  {can(permissions.notesWrite) && tree.data && <NewNote sources={sources} />}
-                </div>
-                {tree.isPending && <LoadingIndicator />}
-                {tree.isError && <Alert>{translate('NotesError')}</Alert>}
-                {tree.data && (
-                  <NoteTree
-                    entries={entries}
-                    filtering={words !== ''}
-                    selected={source && path ? `${source}/${path}` : null}
-                    sources={sources}
-                  />
-                )}
-                {tree.data && !course && tree.data.total > tree.data.notes.length && (
-                  <p className={styles.hint}>
-                    {translate('TreeCut', { shown: tree.data.notes.length, total: tree.data.total })}
-                  </p>
-                )}
-              </div>
-              <div className={styles.main}>
-                {can(permissions.search) && (
-                  <section aria-label={translate('Search')} className={styles.searchBar}>
-                    <SearchPanel only={course ? sourceIds : null} />
-                  </section>
-                )}
-                <PushNotice git={outcome?.git} />
-                {outcome?.notesNotRewritten ? (
-                  <p className={styles.hint}>{translate('LinksLeftElsewhere', { count: outcome.notesNotRewritten })}</p>
-                ) : null}
-                {source && path ? (
-                  <NoteView key={`${source}/${path}`} path={path} sourceId={source} />
-                ) : (
-                  <p className={styles.hint}>{translate('SelectANote')}</p>
-                )}
-              </div>
-            </div>
+          ) : (
+            body
           )}
         </PageContentBody>
       </PageContent>

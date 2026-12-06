@@ -6,13 +6,15 @@ import translate from 'Utilities/String/translate';
 
 import IdentityBadge from './IdentityBadge';
 import styles from './PageSidebar.module.css';
+import { useMenuFolded } from './shellStore';
 
 export default function PageSidebar() {
   const { can } = usePermissions();
   const entries = menuEntries.filter((entry) => !entry.permission || can(entry.permission));
+  const { folded } = useMenuFolded();
 
   return (
-    <aside className={styles.sidebar}>
+    <aside className={folded ? `${styles.sidebar} ${styles.folded}` : styles.sidebar} id="main-menu">
       <nav aria-label={translate('MainMenu')} className={styles.menu}>
         {entries.map(({ to, label, icon: Icon, available }) =>
           available ? (

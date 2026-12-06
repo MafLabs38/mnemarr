@@ -10,12 +10,23 @@ The **Courses** tab of the menu is your course vault, read the way Obsidian show
 
 ## What you see
 
+- **A bar that stays in view** with a **Files** button (left) and an **Outline** button (right): each opens or closes its panel, as in an editor. A button at the left of the header folds the main menu too.
 - **At the left, the files** of the vault as folders and notes; a filter above them, and a search over the courses only (by words and by meaning).
 - **In the middle, the note**: wikilinks (with their aliases), foldable callouts, tables, task lists, Mermaid diagrams and images, with the width the note asks for (`![[schema.png|700]]`).
 - **At the right, the outline** of the note (a click leads to the heading) **and the notes that link to it.**
 - A link to another note stays in the Courses tab.
 
-On a tablet held upright the files fold behind a **Show the files** button and fold again when you choose a note. On a touch screen the rows are large enough for a finger.
+## Make the room you need
+
+- **Drag the edge** of a panel to make it wider or narrower (with a finger too). With the keyboard: focus the edge, then the left and right arrows (Shift for bigger steps), Home and End for the least and the most. A double click goes back to the default width.
+- What you open, close and resize is kept on that browser.
+- On a wide screen the files, and the outline when there is room, open by themselves; the note always keeps at least 560 pixels.
+
+## On a tablet
+
+- **Held across** (an 11-inch tablet is about 1190 pixels wide): the files are open beside the note. Open the outline from the bar; fold the main menu if you want more room.
+- **Held upright** (under 1000 pixels): the panels are **drawers over the note**, shut at first. Tap **Files** or **Outline** to open one; tap the page behind, press Escape, or choose a note or a heading to shut it. The main menu is folded; the button at the left of the header brings it back.
+- On a touch screen the rows are large enough for a finger.
 
 ## What it does not do
 

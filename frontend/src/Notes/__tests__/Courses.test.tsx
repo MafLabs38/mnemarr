@@ -88,7 +88,30 @@ function server(note: Note, sources: NoteSource[] = [courseSource, memorySource]
 
 const open = `/courses?source=${S1}&path=devops%2Fdocker.md`;
 
+/** The window of the test: its width decides which panels start open, and whether they are drawers (`narrow`). */
+function windowOf(width: number, narrow = false) {
+  Object.defineProperty(globalThis, 'innerWidth', { configurable: true, value: width });
+  globalThis.matchMedia = ((query: string) => ({
+    matches: narrow && query.includes('width <'),
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof globalThis.matchMedia;
+}
+
+afterEach(() => {
+  Object.defineProperty(globalThis, 'innerWidth', { configurable: true, value: 1024 });
+  // @ts-expect-error -- jsdom has none: put it back as it was
+  delete globalThis.matchMedia;
+});
+
 describe('Courses', () => {
+  beforeEach(() => {
+    windowOf(1600);
+    // jsdom does not capture a pointer: the real drag is tried in the browser, by the end-to-end test.
+    Element.prototype.setPointerCapture = () => undefined;
+  });
+
   it('lists the course vaults only, and not the memory or what else holds notes', async () => {
     server(noteWith('# Docker'));
     renderWithProviders(<Courses />, open, readerSession);
@@ -111,7 +134,7 @@ describe('Courses', () => {
 
     const side = await screen.findByRole('complementary', { name: 'About the note' });
 
-    const outline = within(side).getByRole('navigation', { name: 'On this page' });
+    const outline = await within(side).findByRole('navigation', { name: 'On this page' });
     expect(
       within(outline)
         .getAllByRole('link')
@@ -157,17 +180,123 @@ describe('Courses', () => {
     expect(screen.queryByText(/memoire · decisions/)).not.toBeInTheDocument();
   });
 
-  it('folds the files away for a narrow screen, and opens them with a button', async () => {
+  it('has a bar with a button for each panel, which closes and opens it, and remembers it', async () => {
+    server(noteWith('# Docker\n\n## Les images'));
+    renderWithProviders(<Courses />, open, readerSession);
+    const user = userEvent.setup();
+
+    const bar = await screen.findByRole('toolbar', { name: 'Panels' });
+    const files = within(bar).getByRole('button', { name: 'Files' });
+    const outline = within(bar).getByRole('button', { name: 'Outline' });
+    expect(files).toHaveAttribute('aria-pressed', 'true');
+    expect(outline).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('complementary', { name: 'About the note' })).toBeInTheDocument();
+
+    await user.click(outline);
+
+    expect(outline).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('complementary', { name: 'About the note' })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Notes' })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('mnemarr.courses.layout') ?? '{}')).toMatchObject({ outline: false });
+
+    await user.click(files);
+
+    expect(screen.queryByRole('navigation', { name: 'Notes' })).not.toBeInTheDocument();
+    await user.click(files);
+    expect(await screen.findByRole('navigation', { name: 'Notes' })).toBeInTheDocument();
+  });
+
+  it('resizes a panel with the keyboard, within its limits, and goes back to its width on a double click', async () => {
     server(noteWith('# Docker'));
     renderWithProviders(<Courses />, open, readerSession);
     const user = userEvent.setup();
 
-    const toggle = await screen.findByRole('button', { name: 'Show the files' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const splitter = await screen.findByRole('separator', { name: 'Resize the files' });
+    expect(splitter).toHaveAttribute('aria-valuenow', '300');
 
-    await user.click(toggle);
+    splitter.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(splitter).toHaveAttribute('aria-valuenow', '316');
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    expect(splitter).toHaveAttribute('aria-valuenow', '380');
+    await user.keyboard('{ArrowLeft}');
+    expect(splitter).toHaveAttribute('aria-valuenow', '364');
+    await user.keyboard('{End}');
+    expect(splitter).toHaveAttribute('aria-valuenow', '520');
+    await user.keyboard('{ArrowRight}');
+    expect(splitter).toHaveAttribute('aria-valuenow', '520');
+    await user.keyboard('{Home}');
+    expect(splitter).toHaveAttribute('aria-valuenow', '200');
+    await user.dblClick(splitter);
+    expect(splitter).toHaveAttribute('aria-valuenow', '300');
+  });
 
-    expect(screen.getByRole('button', { name: 'Hide the files' })).toHaveAttribute('aria-expanded', 'true');
+  it('widens the outline, which sits at the right, when its edge is pushed to the left', async () => {
+    server(noteWith('# Docker'));
+    renderWithProviders(<Courses />, open, readerSession);
+    const user = userEvent.setup();
+
+    const splitter = await screen.findByRole('separator', { name: 'Resize the outline' });
+    splitter.focus();
+    await user.keyboard('{ArrowLeft}');
+
+    expect(splitter).toHaveAttribute('aria-valuenow', '256');
+  });
+
+  describe('on a narrow screen', () => {
+    beforeEach(() => windowOf(834, true));
+
+    it('keeps the panels shut and has no edge to drag, then opens one as a drawer from the bar', async () => {
+      server(noteWith('# Docker\n\n## Les images'));
+      renderWithProviders(<Courses />, open, readerSession);
+      const user = userEvent.setup();
+
+      const files = await screen.findByRole('button', { name: 'Files' });
+      expect(files).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.queryByRole('navigation', { name: 'Notes' })).not.toBeInTheDocument();
+
+      await user.click(files);
+
+      expect(files).toHaveAttribute('aria-pressed', 'true');
+      expect(await screen.findByRole('navigation', { name: 'Notes' })).toBeInTheDocument();
+      expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    });
+
+    it('shuts the drawer with a tap on the page behind it, with Escape, and when a note is chosen', async () => {
+      server(noteWith('# Docker'));
+      renderWithProviders(<Courses />, open, readerSession);
+      const user = userEvent.setup();
+      const files = await screen.findByRole('button', { name: 'Files' });
+
+      await user.click(files);
+      await user.click(screen.getByRole('button', { name: 'Close the panel' }));
+      expect(screen.queryByRole('navigation', { name: 'Notes' })).not.toBeInTheDocument();
+
+      await user.click(files);
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('navigation', { name: 'Notes' })).not.toBeInTheDocument();
+
+      await user.click(files);
+      const tree = await screen.findByRole('navigation', { name: 'Notes' });
+      await user.click(await within(tree).findByRole('link', { name: /Kubernetes/ }));
+      expect(screen.queryByRole('navigation', { name: 'Notes' })).not.toBeInTheDocument();
+    });
+
+    it('opens one drawer at a time, and shuts the outline when a heading is chosen in it', async () => {
+      server(noteWith('# Docker\n\n## Les images'));
+      renderWithProviders(<Courses />, open, readerSession);
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole('button', { name: 'Files' }));
+      await user.click(screen.getByRole('button', { name: 'Outline' }));
+
+      expect(screen.queryByRole('navigation', { name: 'Notes' })).not.toBeInTheDocument();
+      const outline = await screen.findByRole('navigation', { name: 'On this page' });
+
+      await user.click(within(outline).getByRole('link', { name: 'Les images' }));
+
+      expect(screen.queryByRole('complementary', { name: 'About the note' })).not.toBeInTheDocument();
+    });
   });
 
   it('says that there is no course vault yet, and where to add one, when no source is of the knowledge kind', async () => {
