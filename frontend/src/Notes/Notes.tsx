@@ -72,18 +72,30 @@ export function NotesReader({ scope }: Readonly<{ scope: ReaderScope }>) {
     }
   }, [scope, source, path]);
 
+  // The notes of this reader's sources only: what it lists, and what a saved address may lead to.
+  const inScope = useMemo(
+    () => (tree.data?.notes ?? []).filter((entry) => scope.kind === null || sourceIds.has(entry.sourceId)),
+    [tree.data, scope.kind, sourceIds],
+  );
+  // The sources this reader leaves out, so that the server's search does not spend its best hits on them.
+  const leftOut = useMemo(
+    () =>
+      scope.kind === null
+        ? []
+        : (tree.data?.sources ?? []).filter((one) => !sourceIds.has(one.id)).map((one) => one.id),
+    [tree.data, scope.kind, sourceIds],
+  );
+
   useEffect(() => {
-    const last = bare && tree.data ? lastNote(tree.data.notes, scope) : null;
+    const last = bare && tree.data ? lastNote(inScope, scope) : null;
     if (last) {
       navigate(last, { replace: true });
     }
-  }, [bare, navigate, scope, tree.data]);
+  }, [bare, navigate, scope, tree.data, inScope]);
 
   const words = filter.trim().toLowerCase();
-  const entries = (tree.data?.notes ?? []).filter(
-    (entry) =>
-      (scope.kind === null || sourceIds.has(entry.sourceId)) &&
-      (words === '' || `${entry.title} ${entry.path}`.toLowerCase().includes(words)),
+  const entries = inScope.filter(
+    (entry) => words === '' || `${entry.title} ${entry.path}`.toLowerCase().includes(words),
   );
   const title = translate(course ? 'Courses' : 'Notes');
   const noVault = course && tree.data !== undefined && sources.length === 0;
@@ -120,7 +132,7 @@ export function NotesReader({ scope }: Readonly<{ scope: ReaderScope }>) {
     <div className={styles.main}>
       {can(permissions.search) && (
         <section aria-label={translate('Search')} className={styles.searchBar}>
-          <SearchPanel only={course ? sourceIds : null} />
+          <SearchPanel leaveOut={leftOut} />
         </section>
       )}
       <PushNotice git={outcome?.git} />

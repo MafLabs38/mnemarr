@@ -45,11 +45,10 @@ function MeaningState() {
   );
 }
 
-function Results({ query, only }: Readonly<{ query: string; only: ReadonlySet<string> | null }>) {
-  const { data: found, isFetching, isError } = useSearch(query);
+function Results({ query, leaveOut }: Readonly<{ query: string; leaveOut: ReadonlyArray<string> }>) {
+  const { data: hits, isFetching, isError } = useSearch(query, leaveOut);
   const { can } = usePermissions();
   const address = useNoteAddress();
-  const hits = only ? found?.filter((hit) => only.has(hit.sourceId)) : found;
 
   if (isFetching) {
     return <LoadingIndicator />;
@@ -79,8 +78,8 @@ function Results({ query, only }: Readonly<{ query: string; only: ReadonlySet<st
   );
 }
 
-/** The search over the notes the person may read (`only` keeps to some sources, in a reader of one kind), by words and by meaning, each hit leading to its note. */
-export default function SearchPanel({ only = null }: Readonly<{ only?: ReadonlySet<string> | null }>) {
+/** The search over the notes the person may read (`leaveOut` names the sources a reader of one kind does not search, the server leaves them out), by words and by meaning, each hit leading to its note. */
+export default function SearchPanel({ leaveOut = [] }: Readonly<{ leaveOut?: ReadonlyArray<string> }>) {
   const [text, setText] = useState('');
   const [asked, setAsked] = useState('');
 
@@ -103,7 +102,7 @@ export default function SearchPanel({ only = null }: Readonly<{ only?: ReadonlyS
         <p>{translate('SearchHowExample')}</p>
       </details>
       <MeaningState />
-      {asked && <Results only={only} query={asked} />}
+      {asked && <Results leaveOut={leaveOut} query={asked} />}
     </>
   );
 }

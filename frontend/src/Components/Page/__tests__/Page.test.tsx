@@ -51,6 +51,38 @@ describe('Page', () => {
     expect(screen.getByRole('button', { name: 'Hide the menu' })).toBeInTheDocument();
   });
 
+  describe('on a narrow window (a tablet held upright)', () => {
+    const narrowWindow = () => {
+      globalThis.matchMedia = ((query: string) => ({
+        matches: query.includes('width <'),
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })) as unknown as typeof globalThis.matchMedia;
+    };
+    afterEach(() => {
+      // @ts-expect-error -- jsdom has none: put it back as it was
+      delete globalThis.matchMedia;
+    });
+
+    it('starts with the main menu folded, to leave the room to the page', () => {
+      narrowWindow();
+      renderPage();
+
+      expect(screen.getByRole('button', { name: 'Show the menu' })).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('gives way to what the person chose: a menu they opened stays open although the window is narrow', async () => {
+      narrowWindow();
+      renderPage();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Show the menu' }));
+
+      expect(screen.getByRole('button', { name: 'Hide the menu' })).toHaveAttribute('aria-expanded', 'true');
+      expect(JSON.parse(localStorage.getItem('mnemarr.shell') ?? '{}')).toEqual({ menuFolded: false });
+    });
+  });
+
   it('brings back to the overview from the product name', () => {
     renderPage('/system/status');
 

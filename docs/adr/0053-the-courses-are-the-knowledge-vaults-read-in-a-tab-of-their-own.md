@@ -1,6 +1,6 @@
 # 0053 — The courses are the knowledge vaults, read in a tab of their own
 
-- **Status**: accepted
+- **Status**: proposed
 - **Date**: 2026-12-06
 - **Spec**: D-73 (builds on D-37, D-05)
 

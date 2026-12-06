@@ -1,5 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router-dom';
 
 import { readerSession, renderWithProviders, stubApi } from '__tests__/render';
 import Courses from 'Notes/Courses';
@@ -55,6 +56,8 @@ function server(note: Note, sources: NoteSource[] = [courseSource, memorySource]
       return { body: note };
     }
     if (method === 'GET' && path.startsWith('/search')) {
+      // The server leaves out the sources it is told to (`notSource`), as the real one does.
+      const left = new URLSearchParams(path.split('?')[1] ?? '').getAll('notSource');
       return {
         body: [
           {
@@ -79,7 +82,7 @@ function server(note: Note, sources: NoteSource[] = [courseSource, memorySource]
             score: 1,
             match: 'keywords',
           },
-        ],
+        ].filter((hit) => !left.includes(hit.sourceId)),
       };
     }
     return undefined;
@@ -167,17 +170,110 @@ describe('Courses', () => {
     );
   });
 
-  it('keeps a search to the course vaults', async () => {
-    server(noteWith('# Docker'));
+  it('keeps a search to the course vaults, by telling the server which sources to leave out', async () => {
+    const fetchMock = server(noteWith('# Docker'));
     renderWithProviders(<Courses />, open, readerSession);
     const user = userEvent.setup();
 
     await user.type(await screen.findByRole('textbox', { name: 'Search the notes' }), 'image');
     await user.click(screen.getByRole('button', { name: 'Search' }));
 
-    // The memory's note holds the same words: only the course's hit is kept.
+    // The memory's note holds the same words: the server is asked to leave its source out, so that it does not take the place of a course.
     expect(await screen.findAllByText('une image')).toHaveLength(1);
     expect(screen.queryByText(/memoire · decisions/)).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes(`notSource=${S2}`))).toBe(true);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes(`notSource=${S1}`))).toBe(false);
+  });
+
+  describe('the note read last', () => {
+    function Where() {
+      const location = useLocation();
+      return <output aria-label="where">{`${location.pathname}${location.search}`}</output>;
+    }
+    const reopened = `/courses?source=${S1}&path=devops%2Fkubernetes.md`;
+
+    it('reopens the course read last when the page is opened bare', async () => {
+      localStorage.setItem('mnemarr.courses.last', reopened);
+      server(noteWith('# Docker'));
+      renderWithProviders(
+        <>
+          <Courses />
+          <Where />
+        </>,
+        '/courses',
+        readerSession,
+      );
+
+      await waitFor(() => expect(screen.getByLabelText('where')).toHaveTextContent(reopened));
+    });
+
+    it('does not open a note of the memory that the notes reader saved, nor one outside the course vaults', async () => {
+      localStorage.setItem('mnemarr.courses.last', `/notes?source=${S1}&path=devops%2Fdocker.md`);
+      server(noteWith('# Docker'));
+      renderWithProviders(
+        <>
+          <Courses />
+          <Where />
+        </>,
+        '/courses',
+        readerSession,
+      );
+      await screen.findByRole('navigation', { name: 'Notes' });
+      expect(screen.getByLabelText('where')).toHaveTextContent(/^\/courses$/u);
+
+      // A saved address of a note in a source that is not a course vault is not followed either.
+      localStorage.setItem('mnemarr.courses.last', `/courses?source=${S2}&path=decisions%2Freseau.md`);
+      renderWithProviders(
+        <>
+          <Courses />
+          <Where />
+        </>,
+        '/courses',
+        readerSession,
+      );
+      await screen.findAllByRole('navigation', { name: 'Notes' });
+      expect(screen.getAllByLabelText('where').every((place) => place.textContent === '/courses')).toBe(true);
+    });
+  });
+
+  it('stays in the courses when a note is removed', async () => {
+    const mine = { canWrite: true, reason: 'writable', role: 'Admin' } as const;
+    const fetchMock = stubApi((method, path) => {
+      if (method === 'DELETE') {
+        return { body: { git: null } };
+      }
+      if (method === 'GET' && (path === '/notes' || path.startsWith('/notes?'))) {
+        return {
+          body: {
+            notes: entries.slice(0, 2),
+            total: 2,
+            sources: [{ ...courseSource, mode: 'ReadWrite', rights: mine }],
+          },
+        };
+      }
+      if (method === 'GET' && path.startsWith(`/notes/${S1}/`)) {
+        return { body: noteWith('# Docker', { writable: true, rights: mine, sourceMode: 'ReadWrite' }) };
+      }
+      return undefined;
+    });
+    function Where() {
+      const location = useLocation();
+      return <output aria-label="where">{`${location.pathname}${location.search}`}</output>;
+    }
+    renderWithProviders(
+      <>
+        <Courses />
+        <Where />
+      </>,
+      open,
+    );
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm: remove Docker' }));
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true));
+    await waitFor(() => expect(screen.getByLabelText('where')).toHaveTextContent(/^\/courses$/u));
   });
 
   it('has a bar with a button for each panel, which closes and opens it, and remembers it', async () => {

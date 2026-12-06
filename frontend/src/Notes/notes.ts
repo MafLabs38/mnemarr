@@ -194,8 +194,9 @@ export function useSemanticSearchState() {
 }
 
 /** The best matching chunks of the notes. Nothing is asked while there is nothing to look for. */
-export function useSearch(query: string) {
-  return useApiQuery<SearchHit[]>(`/search?q=${encodeURIComponent(query)}`, { enabled: query.trim() !== '' });
+export function useSearch(query: string, leaveOut: ReadonlyArray<string> = []) {
+  const left = leaveOut.map((id) => `&notSource=${encodeURIComponent(id)}`).join('');
+  return useApiQuery<SearchHit[]>(`/search?q=${encodeURIComponent(query)}${left}`, { enabled: query.trim() !== '' });
 }
 
 /** What a change to the notes makes stale: the tree, a note, the searches, and the counts of the sources. */
