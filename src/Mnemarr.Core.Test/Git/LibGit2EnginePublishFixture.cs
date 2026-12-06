@@ -26,7 +26,7 @@ public sealed class LibGit2EnginePublishFixture : IDisposable
     private string Clone(string name)
     {
         var folder = Path.Combine(_workspace.SourcesFolder, name);
-        _engine.Sync(_remote, null, folder, null, CancellationToken.None);
+        _engine.Sync(_remote, null, folder, null, null, CancellationToken.None);
         return folder;
     }
 
@@ -142,7 +142,7 @@ public sealed class LibGit2EnginePublishFixture : IDisposable
         File.WriteAllText(Path.Combine(first, "Mine.md"), "# mine");
         _engine.Commit(first, ["Mine.md"], "Mine", Alice);
 
-        var failure = Assert.Throws<GitSyncException>(() => _engine.Sync(_remote, null, first, null, CancellationToken.None));
+        var failure = Assert.Throws<GitSyncException>(() => _engine.Sync(_remote, null, first, null, null, CancellationToken.None));
 
         failure.Code.Should().Be(GitFailure.Diverged);
         File.Exists(Path.Combine(first, "Mine.md")).Should().BeTrue();

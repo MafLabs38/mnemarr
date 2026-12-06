@@ -526,6 +526,24 @@ describe('Sources', () => {
       ).toBeInTheDocument();
     });
 
+    it('says that a sync merged the two sides, and that a file changed on both sides stops it, and who settles it', async () => {
+      server(
+        (method, path) =>
+          method === 'POST' && path === '/sources/g1/sync'
+            ? { body: { action: 'Merged', head: '1234567890abcdef', index: null } }
+            : undefined,
+        [...sources, { ...gitSource, lastSyncError: 'merge-conflict' }],
+      );
+      renderWithProviders(<Sources />);
+
+      expect(
+        await screen.findByText(/The last sync failed: the checkout and the remote branch changed the same files/u),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/get_conflicts and resolve_conflicts/u)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Sync now for notes-git' }));
+      expect(await screen.findByText('Merged with the remote branch at 1234567.')).toBeInTheDocument();
+    });
+
     it('says when a repository was never synchronised', async () => {
       server(() => undefined, [...sources, { ...gitSource, lastSyncAt: null, head: null }]);
       renderWithProviders(<Sources />);

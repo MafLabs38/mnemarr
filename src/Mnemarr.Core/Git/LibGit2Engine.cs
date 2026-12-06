@@ -1,3 +1,4 @@
+using System.Text;
 using LibGit2Sharp;
 using LibGit2Sharp.Handlers;
 
@@ -11,12 +12,15 @@ public sealed class LibGit2Engine : IGitEngine
 {
     private const string Remote = "origin";
 
-    public GitSyncResult Sync(string url, string? branch, string folder, GitSecret? secret, CancellationToken cancellationToken)
+    /// <summary>A file larger than this is not shown nor settled as text: it is left to a person with the repository (a note is at most 2 MB, ADR 0023).</summary>
+    private const long MaxTextBytes = 2 * 1024 * 1024;
+
+    public GitSyncResult Sync(string url, string? branch, string folder, GitSecret? secret, GitAuthor? mergeAs, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            return Repository.IsValid(folder) ? Update(url, branch, folder, secret, cancellationToken) : Clone(url, branch, folder, secret, cancellationToken);
+            return Repository.IsValid(folder) ? Update(url, branch, folder, secret, mergeAs, cancellationToken) : Clone(url, branch, folder, secret, cancellationToken);
         }
         catch (LibGit2SharpException ex)
         {
@@ -51,7 +55,7 @@ public sealed class LibGit2Engine : IGitEngine
         return new GitSyncResult(GitSyncAction.Cloned, Tip(repository));
     }
 
-    private static GitSyncResult Update(string url, string? branch, string folder, GitSecret? secret, CancellationToken cancellationToken)
+    private static GitSyncResult Update(string url, string? branch, string folder, GitSecret? secret, GitAuthor? mergeAs, CancellationToken cancellationToken)
     {
         using var repository = new Repository(folder);
         if (!SameRepository(repository.Network.Remotes[Remote]?.Url, url))
@@ -87,7 +91,9 @@ public sealed class LibGit2Engine : IGitEngine
 
         if (common?.Id != local.Id)
         {
-            throw new GitSyncException(GitFailure.Diverged, "The checkout and the remote branch have diverged: nothing was changed.");
+            return mergeAs is null
+                ? throw new GitSyncException(GitFailure.Diverged, "The checkout and the remote branch have diverged: nothing was changed.")
+                : Merge(repository, local, remote, name, mergeAs);
         }
 
         if (repository.RetrieveStatus(new StatusOptions()).IsDirty)
@@ -98,6 +104,162 @@ public sealed class LibGit2Engine : IGitEngine
         // A fast-forward: the working tree and the branch move to the remote commit; nothing is discarded, as the checkout is clean and is behind.
         repository.Reset(ResetMode.Hard, remote);
         return new GitSyncResult(GitSyncAction.Updated, Tip(repository));
+    }
+
+    /// <summary>
+    /// Both sides have commits the other lacks (ADR 0054): they are merged when no file was changed on both sides, in one commit with the two parents; otherwise nothing is
+    /// touched. The merge is made in memory first, so that a checkout that cannot take it is left exactly as it was. Never forced: the branch only moves forward.
+    /// </summary>
+    private static GitSyncResult Merge(Repository repository, Commit local, Commit remote, string name, GitAuthor author)
+    {
+        if (repository.RetrieveStatus(new StatusOptions()).IsDirty)
+        {
+            throw new GitSyncException(GitFailure.LocalChanges, "The checkout has changes that are not committed: nothing was changed.");
+        }
+
+        var merged = repository.ObjectDatabase.MergeCommits(local, remote, new MergeTreeOptions { FailOnConflict = false });
+        if (merged.Status != MergeTreeStatus.Succeeded)
+        {
+            throw new GitSyncException(GitFailure.MergeConflict, "The checkout and the remote branch changed the same files: nothing was changed.");
+        }
+
+        var signature = new Signature(author.Name, author.Email, DateTimeOffset.UtcNow);
+        var commit = repository.ObjectDatabase.CreateCommit(signature, signature, $"Merge {Remote}/{name} into {name}", merged.Tree, [local, remote], prettifyMessage: false);
+        repository.Reset(ResetMode.Hard, commit);
+        return new GitSyncResult(GitSyncAction.Merged, Tip(repository));
+    }
+
+    public GitConflicts Conflicts(string url, string? branch, string folder, GitSecret? secret, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            using var repository = new Repository(folder);
+            var (local, remote) = Fetched(repository, url, branch, secret, cancellationToken);
+            if (!Diverged(repository, local, remote))
+            {
+                return new GitConflicts(remote.Sha, []);
+            }
+
+            var merged = repository.ObjectDatabase.MergeCommits(local, remote, new MergeTreeOptions { FailOnConflict = false });
+            return new GitConflicts(remote.Sha, [.. merged.Conflicts.Select(conflict => Describe(repository, conflict))]);
+        }
+        catch (LibGit2SharpException ex)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new GitSyncException(CodeOf(ex), "The repository could not be read.", ex);
+        }
+    }
+
+    public GitSyncResult Resolve(string url, string? branch, string folder, GitSecret? secret, GitResolution resolution, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            using var repository = new Repository(folder);
+            var (local, remote) = Fetched(repository, url, branch, secret, cancellationToken);
+            if (!string.Equals(remote.Sha, resolution.ExpectedRemote, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new GitSyncException(GitFailure.RemoteMoved, "The remote branch moved since the files were read: read them again.");
+            }
+
+            var name = branch ?? repository.Head.FriendlyName;
+            if (repository.Head.FriendlyName != name || repository.RetrieveStatus(new StatusOptions()).IsDirty)
+            {
+                throw new GitSyncException(GitFailure.LocalChanges, "The checkout is not on the branch of the source, or has changes that are not committed: nothing was changed.");
+            }
+
+            if (!Diverged(repository, local, remote))
+            {
+                throw new GitSyncException(GitFailure.NoConflict, "The checkout and the remote branch have not diverged: nothing to settle.");
+            }
+
+            var conflicts = repository.ObjectDatabase.MergeCommits(local, remote, new MergeTreeOptions { FailOnConflict = false }).Conflicts.Select(conflict => Describe(repository, conflict)).ToList();
+            if (conflicts.Count == 0 || conflicts.Any(file => file.Binary) || !conflicts.Select(file => file.Path).ToHashSet(StringComparer.Ordinal).SetEquals(resolution.Files.Keys))
+            {
+                // A merge that goes through by itself is a sync's business; a file that is not text, or a file that was not named, is not to be guessed.
+                throw new GitSyncException(GitFailure.MergeConflict, "The files given are not the files that stop the merge.");
+            }
+
+            return Settle(repository, local, remote, resolution);
+        }
+        catch (LibGit2SharpException ex)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new GitSyncException(CodeOf(ex), "The merge could not be completed.", ex);
+        }
+    }
+
+    /// <summary>Merges for real in the checkout, puts the person's text in each file that stops it, and commits with both parents. Whatever goes wrong puts the checkout back where it was.</summary>
+    private static GitSyncResult Settle(Repository repository, Commit local, Commit remote, GitResolution resolution)
+    {
+        var signature = new Signature(resolution.Author.Name, resolution.Author.Email, DateTimeOffset.UtcNow);
+        try
+        {
+            repository.Merge(remote, signature, new MergeOptions { FastForwardStrategy = FastForwardStrategy.NoFastForward, CommitOnSuccess = false });
+            foreach (var (path, content) in resolution.Files)
+            {
+                var full = Path.Combine(repository.Info.WorkingDirectory, path);
+                if (content is null)
+                {
+                    File.Delete(full);
+                    Commands.Remove(repository, path, removeFromWorkingDirectory: false);
+                    continue;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                File.WriteAllText(full, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                Commands.Stage(repository, path);
+            }
+
+            if (repository.Index.Conflicts.Any())
+            {
+                throw new GitSyncException(GitFailure.MergeConflict, "A file still has a conflict: nothing was changed.");
+            }
+
+            repository.Commit(resolution.Message, signature, signature);
+            return new GitSyncResult(GitSyncAction.Merged, Tip(repository));
+        }
+        catch
+        {
+            repository.Reset(ResetMode.Hard, local);
+            throw;
+        }
+    }
+
+    private static (Commit Local, Commit Remote) Fetched(Repository repository, string url, string? branch, GitSecret? secret, CancellationToken cancellationToken)
+    {
+        if (!SameRepository(repository.Network.Remotes[Remote]?.Url, url))
+        {
+            throw new GitSyncException(GitFailure.DifferentRepository, "The folder of the source is the checkout of another repository.");
+        }
+
+        var options = new FetchOptions();
+        Configure(options, url, secret, cancellationToken);
+        Commands.Fetch(repository, Remote, [], options, null);
+        var name = branch ?? repository.Head.FriendlyName;
+        var remote = repository.Branches[$"{Remote}/{name}"]?.Tip ?? throw new GitSyncException(GitFailure.BranchNotFound, "The branch is not in the repository.");
+        var local = repository.Branches[name]?.Tip ?? throw new GitSyncException(GitFailure.BranchNotFound, "The branch is not in the checkout.");
+        return (local, remote);
+    }
+
+    /// <summary>Both sides have commits the other lacks.</summary>
+    private static bool Diverged(Repository repository, Commit local, Commit remote)
+    {
+        var common = repository.ObjectDatabase.FindMergeBase(local, remote)?.Id;
+        return common != local.Id && common != remote.Id;
+    }
+
+    private static GitConflictFile Describe(Repository repository, Conflict conflict)
+    {
+        var path = (conflict.Ours ?? conflict.Theirs ?? conflict.Ancestor).Path;
+        var versions = new[] { conflict.Ancestor, conflict.Ours, conflict.Theirs }.Select(entry => entry is null ? null : repository.Lookup<Blob>(entry.Id)).ToList();
+        if (versions.Any(blob => blob is not null && (blob.IsBinary || blob.Size > MaxTextBytes)))
+        {
+            return new GitConflictFile(path, null, null, null, Binary: true);
+        }
+
+        return new GitConflictFile(path, versions[0]?.GetContentText(), versions[1]?.GetContentText(), versions[2]?.GetContentText(), Binary: false);
     }
 
     public string? Commit(string folder, IReadOnlyCollection<string> paths, string message, GitAuthor author)

@@ -1,0 +1,27 @@
+# 0054 — A diverged Git source is merged, and its conflicts are settled by the assistant
+
+- **Status**: proposed
+- **Date**: 2026-12-06
+- **Spec**: D-74 (supersedes the "never merges" of [ADR 0022](0022-git-sources-are-cloned-and-pulled-in-process-over-https.md) and the `diverged` refusal of [ADR 0023](0023-notes-are-written-through-the-api-committed-to-git-and-offered-over-mcp.md) §8, for sources that are open for writing)
+
+## Context
+
+A vault that is written here and on a person's computer (Obsidian with a Git plugin) moves on both sides. Until now a checkout that had commits the remote lacked **and** the remote had commits the checkout lacked was `diverged`: every sync and every write was refused, "the operator brings it back in line by hand". With an assistant writing courses while the person edits the same vault on a tablet or a computer, that is not an edge case, it is the Tuesday: the vault would stop and wait for someone with a terminal. The maintainer wants the assistant to handle it, as a person would: merge what merges, and settle the rest by reading both versions.
+
+The libgit2 merge was tried on a throw-away repository before this was written: `MergeCommits` merges two commits **in memory** and says which files conflict, with their three versions (base, ours, theirs), without touching the working tree.
+
+## Decision
+
+1. **A sync merges what merges.** When the checkout and the remote branch both have commits the other lacks, and the source is **open for writing**, the remote branch is merged into the checkout: in memory first, then, when no file was changed on both sides at the same place, one commit with the two parents (authored `mnemarr`, never a person), which the checkout then follows; the push that follows is a fast-forward. Two changes to different lines of the same note merge; so do changes to different notes. The sync reports `Merged`. A source that is **read-only** keeps refusing a divergence (`diverged`): nobody writes there, so a divergence means the remote's history was rewritten, which is the operator's business. A checkout with uncommitted changes is never merged (`local-changes`).
+2. **A file changed on both sides stops the merge, and nothing is touched.** The checkout is left exactly as it was (no merge begun, no marker in a file), the source shows the code `merge-conflict` (readiness degraded, as for any failure of a sync), and a write to the source is refused (409) with words that say so: nothing is piled on a branch that cannot be pushed.
+3. **The conflicts are read, then settled.** `GET /api/v1/sources/{id}/conflicts` and the tool `get_conflicts` fetch the remote and return, for each file that stops the merge, its three versions (`base`, `ours`, `theirs`; a side that has no such file is null) and the remote commit they were compared at. `POST` on the same address and the tool `resolve_conflicts` take that commit and **the whole text of every conflicting file** (or `remove` for a file to delete) and make **one merge commit with both parents** that carries the person's text, then push it as a fast-forward. The merge that goes through by itself is the sync's; settling is for the files that stopped it.
+4. **Settling is stateless and refuses before it changes anything.** No half-resolved merge is kept between the two calls: settling merges again, from the remote commit it is given. It is refused, with nothing changed, when the remote moved since the files were read (`remote-moved`: read them again), when the files given are not exactly the files that stop the merge (one missing, one more), when a conflicting file is not text or is larger than 2 MB (it is reported as `binary` and left to a person with the repository), when the branches have not diverged, or when the checkout has changes that are not committed. A failure in the middle puts the checkout back where it was.
+5. **Who may.** Reading the conflicts needs `notes.read` (they are notes); settling needs `notes.write`, a source open for writing, and, over MCP, the writing tools turned on by the operator (like every tool that writes; never offered to a job). The commit is authored by the account that settled; the audit log records `source.conflicts-settled` with the paths, never the text.
+6. **Never forced.** There is no force-push, no reset of the remote, no rebase: history only moves forward. A push that is refused after the merge keeps the merge commit and says why (`git.error`), and the next sync pushes it.
+
+## Consequences
+
+- The "diverged checkout refuses the write" of ADR 0023 is now "a checkout that merges is merged, one that conflicts refuses the write with the code `merge-conflict`"; `diverged` remains for read-only sources and for a push that finds the remote moved again (the next sync merges).
+- An assistant can finish a conflict alone: `get_conflicts`, read the three versions, write the text that keeps what both meant, `resolve_conflicts`. The person's Obsidian then pulls an ordinary merge commit.
+- The text of a settled file is the assistant's judgement: it is in Git history like any change (the merge commit says who), and the person can read it there. A resolution that is wrong is corrected by an ordinary change.
+- Not here: branches for a change that is not merged yet (a draft the person reviews), a pull request instead of a push, and conflicts in files that are not text. The first of those is the next step of the git flow.

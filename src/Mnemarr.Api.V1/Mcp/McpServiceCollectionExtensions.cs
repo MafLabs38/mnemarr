@@ -31,7 +31,7 @@ public static class McpServiceCollectionExtensions
     /// The tool types of the server: every tool is declared with its access (<see cref="McpAccessAttribute"/>). They are registered here, one by one (<c>ToolsSetup</c>), and not found by the library's own discovery, so that
     /// each is built with the options that give its answers their shape; the <c>[McpServerToolType]</c> on a type only says what it is.
     /// </summary>
-    public static readonly Type[] ToolTypes = [typeof(NoteTools), typeof(SourceTools), typeof(CollectorTools), typeof(IdeaTools)];
+    public static readonly Type[] ToolTypes = [typeof(NoteTools), typeof(SourceTools), typeof(CollectorTools), typeof(IdeaTools), typeof(ConflictTools)];
 
     /// <summary>Every tool carries every field of its answer, null or not, as the first version did.</summary>
     internal static JsonSerializerOptions ResponseJson { get; } = new(McpJsonUtilities.DefaultOptions) { DefaultIgnoreCondition = JsonIgnoreCondition.Never };
@@ -44,6 +44,7 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<SourceTools>();
         services.AddSingleton<CollectorTools>();
         services.AddSingleton<IdeaTools>();
+        services.AddSingleton<ConflictTools>();
         services.AddMcpServer(options =>
             {
                 options.ServerInfo = new Implementation { Name = "mnemarr", Title = "Mnemarr", Version = typeof(McpServiceCollectionExtensions).Assembly.GetName().Version?.ToString(3) ?? "1" };

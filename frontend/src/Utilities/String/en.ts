@@ -414,6 +414,7 @@ const en = {
   SyncNowFor: 'Sync now for {name}',
   SyncReportCloned: 'Cloned at {head}.',
   SyncReportUpdated: 'Brought up to date at {head}.',
+  SyncReportMerged: 'Merged with the remote branch at {head}.',
   SyncReportUpToDate: 'Already up to date at {head}.',
   GitSource: 'Git: {url}',
   GitSourceBranch: 'Git: {url} ({branch})',
@@ -425,6 +426,8 @@ const en = {
   unreachable: 'the host could not be reached',
   'branch-not-found': 'the branch is not in the repository',
   diverged: 'the checkout and the remote branch have diverged; nothing was changed',
+  'merge-conflict':
+    'the checkout and the remote branch changed the same files; nothing was changed (an assistant settles them with get_conflicts and resolve_conflicts)',
   'local-changes': 'the checkout has changes that are not committed; nothing was changed',
   'folder-not-empty': 'the folder is not empty and is not a checkout',
   'different-repository': 'the folder is the checkout of another repository',

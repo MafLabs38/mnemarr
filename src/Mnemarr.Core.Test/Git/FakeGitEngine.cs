@@ -17,6 +17,9 @@ internal sealed class FakeGitEngine : IGitEngine
 
     public List<(string Folder, string[] Paths, string Message, GitAuthor Author)> Commits { get; } = [];
 
+    /// <summary>The account each sync was allowed to merge under (null: it was not allowed to merge).</summary>
+    public List<GitAuthor?> MergedAs { get; } = [];
+
     public int Pushes { get; set; }
 
     /// <summary>What a push does: nothing, or the failure a test asks for.</summary>
@@ -34,9 +37,10 @@ internal sealed class FakeGitEngine : IGitEngine
         OnPush?.Invoke();
     }
 
-    public GitSyncResult Sync(string url, string? branch, string folder, GitSecret? secret, CancellationToken cancellationToken)
+    public GitSyncResult Sync(string url, string? branch, string folder, GitSecret? secret, GitAuthor? mergeAs, CancellationToken cancellationToken)
     {
         Calls.Add((url, branch, folder, secret));
+        MergedAs.Add(mergeAs);
         During?.Invoke();
         if (Hang)
         {
@@ -45,5 +49,26 @@ internal sealed class FakeGitEngine : IGitEngine
         }
 
         return Result();
+    }
+
+    /// <summary>What the conflicts are, as a test tells it.</summary>
+    public Func<GitConflicts> ConflictsResult { get; set; } = () => new GitConflicts("remote1", []);
+
+    /// <summary>What settling does: the commit, or the failure a test asks for.</summary>
+    public Func<string, IReadOnlyDictionary<string, string?>, GitSyncResult> ResolveResult { get; set; } = (_, _) => new GitSyncResult(GitSyncAction.Merged, "merged1");
+
+    public List<GitResolution> Resolved { get; } = [];
+
+    public GitConflicts Conflicts(string url, string? branch, string folder, GitSecret? secret, CancellationToken cancellationToken)
+    {
+        Calls.Add((url, branch, folder, secret));
+        return ConflictsResult();
+    }
+
+    public GitSyncResult Resolve(string url, string? branch, string folder, GitSecret? secret, GitResolution resolution, CancellationToken cancellationToken)
+    {
+        Calls.Add((url, branch, folder, secret));
+        Resolved.Add(resolution);
+        return ResolveResult(resolution.ExpectedRemote, resolution.Files);
     }
 }

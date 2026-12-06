@@ -119,6 +119,7 @@ public sealed class SourceSyncFixture : IDisposable
     [InlineData(GitFailure.AuthFailed)]
     [InlineData(GitFailure.Unreachable)]
     [InlineData(GitFailure.Diverged)]
+    [InlineData(GitFailure.MergeConflict)]
     [InlineData(GitFailure.LocalChanges)]
     [InlineData(GitFailure.BranchNotFound)]
     [InlineData(GitFailure.RepositoryNotFound)]
@@ -345,5 +346,80 @@ public sealed class SourceSyncFixture : IDisposable
         refusal.Message.Should().Be(SourceSync.MessageOf(GitFailure.PushRejected));
         _outcomes.Of(source.Id)!.Error.Should().Be(GitFailure.PushRejected);
         _index.Search(new SearchRequest("pulledword"), SourceScope.All).Should().ContainSingle("the pull is not undone by a push that was refused");
+    }
+
+    [Fact]
+    public async Task should_let_a_sync_merge_only_in_a_source_that_is_open_for_writing()
+    {
+        var writable = Git(_workspace.Folder("rw"), name: "rw", mode: SourceMode.ReadWrite);
+        var readOnly = Git(_workspace.Folder("ro"), name: "ro");
+
+        await _subject.SyncAsync(readOnly, waitForTurn: false, Token);
+        await _subject.SyncAsync(writable, waitForTurn: false, Token);
+
+        _engine.MergedAs.Should().Equal(null, new GitAuthor("mnemarr", "mnemarr@localhost"));
+    }
+
+    [Fact]
+    public async Task should_read_the_conflicts_without_calling_a_failure_of_the_source_what_a_conflict_is()
+    {
+        var source = Git(_workspace.Folder("rw"), name: "rw", mode: SourceMode.ReadWrite);
+        _engine.ConflictsResult = () => new GitConflicts("remote9", [new GitConflictFile("a.md", "base", "ours", "theirs", Binary: false)]);
+
+        var conflicts = await _subject.ConflictsAsync(source, Token);
+
+        conflicts.Remote.Should().Be("remote9");
+        conflicts.Files.Should().ContainSingle().Which.Path.Should().Be("a.md");
+        _outcomes.Of(source.Id).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task should_settle_the_conflicts_push_the_merge_and_read_what_it_brought()
+    {
+        var folder = _workspace.Folder("rw");
+        TestWorkspace.Write(folder, "a.md", "# Alpha\n");
+        var source = Git(folder, name: "rw", mode: SourceMode.ReadWrite);
+        var files = new Dictionary<string, string?> { ["a.md"] = "# Alpha\nboth\n" };
+
+        var report = await _subject.ResolveAsync(source, "remote9", files, "alice", Token);
+
+        var resolved = _engine.Resolved.Should().ContainSingle().Subject;
+        resolved.ExpectedRemote.Should().Be("remote9");
+        resolved.Files.Should().BeEquivalentTo(files);
+        resolved.Author.Should().Be(new GitAuthor("alice", "mnemarr@localhost"));
+        _engine.Pushes.Should().Be(1);
+        report.Git.Should().Be(new GitPublish(true, null));
+        report.Head.Should().Be("merged1");
+        report.Index.Should().NotBeNull();
+        _outcomes.Of(source.Id).Should().Be(new SyncOutcome(_clock.GetUtcNow(), null, "merged1"));
+    }
+
+    [Fact]
+    public async Task should_keep_a_merge_whose_push_was_refused_and_say_why()
+    {
+        var source = Git(_workspace.Folder("rw"), name: "rw", mode: SourceMode.ReadWrite);
+        _engine.OnPush = () => throw new GitSyncException(GitFailure.PushRejected, "refused");
+
+        var report = await _subject.ResolveAsync(source, "remote9", new Dictionary<string, string?> { ["a.md"] = "x" }, "alice", Token);
+
+        report.Git.Should().Be(new GitPublish(false, GitFailure.PushRejected));
+        _outcomes.Of(source.Id)!.Error.Should().Be(GitFailure.PushRejected);
+    }
+
+    [Theory]
+    [InlineData(GitFailure.RemoteMoved)]
+    [InlineData(GitFailure.MergeConflict)]
+    [InlineData(GitFailure.NoConflict)]
+    public async Task should_refuse_a_resolution_in_fixed_words_without_blaming_the_source(string code)
+    {
+        var source = Git(_workspace.Folder("rw"), name: "rw", mode: SourceMode.ReadWrite);
+        _engine.ResolveResult = (_, _) => throw new GitSyncException(code, "detail: /srv/secret");
+
+        var refusal = await Assert.ThrowsAsync<RejectedException>(() => _subject.ResolveAsync(source, "remote9", new Dictionary<string, string?> { ["a.md"] = "x" }, "alice", Token));
+
+        refusal.Problem.Should().Be(Problem.Conflict);
+        refusal.Message.Should().Be(SourceSync.MessageOf(code)).And.NotContain("/srv");
+        _outcomes.Of(source.Id).Should().BeNull();
+        _engine.Pushes.Should().Be(0);
     }
 }

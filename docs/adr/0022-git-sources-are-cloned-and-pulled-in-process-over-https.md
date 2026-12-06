@@ -1,6 +1,6 @@
 # 0022 — Git sources are cloned and pulled in-process, over HTTPS with a named token
 
-- **Status**: accepted
+- **Status**: accepted; "never merges" is superseded by [0054](0054-a-diverged-git-source-is-merged-and-its-conflicts-are-settled-by-the-assistant.md) for sources open for writing
 - **Date**: 2026-11-04
 - **Spec**: D-42 (answers Q-32; builds on [ADR 0015](0015-sources-are-read-write-capable.md) and [ADR 0019](0019-sources-are-declared-through-the-api-and-scanned-into-a-searchable-index.md), D-39)
 

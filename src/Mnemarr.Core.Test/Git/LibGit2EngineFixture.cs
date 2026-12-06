@@ -20,7 +20,7 @@ public sealed class LibGit2EngineFixture : IDisposable
     private string Checkout => Path.Combine(_workspace.SourcesFolder, "checkout");
 
     private GitSyncResult Sync(string? branch = null, string? url = null, string? folder = null) =>
-        _engine.Sync(url ?? _origin.Folder, branch, folder ?? Checkout, null, CancellationToken.None);
+        _engine.Sync(url ?? _origin.Folder, branch, folder ?? Checkout, null, null, CancellationToken.None);
 
     [Fact]
     public void should_clone_into_a_folder_that_is_not_there_yet()
@@ -234,7 +234,7 @@ public sealed class LibGit2EngineFixture : IDisposable
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
 
-        Assert.ThrowsAny<OperationCanceledException>(() => _engine.Sync(_origin.Folder, null, Checkout, null, cancelled.Token));
+        Assert.ThrowsAny<OperationCanceledException>(() => _engine.Sync(_origin.Folder, null, Checkout, null, null, cancelled.Token));
     }
 }
 

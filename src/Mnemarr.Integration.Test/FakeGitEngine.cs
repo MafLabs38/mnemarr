@@ -46,7 +46,7 @@ public sealed class FakeGitEngine : IGitEngine
         OnPush?.Invoke();
     }
 
-    public GitSyncResult Sync(string url, string? branch, string folder, GitSecret? secret, CancellationToken cancellationToken)
+    public GitSyncResult Sync(string url, string? branch, string folder, GitSecret? secret, GitAuthor? mergeAs, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
@@ -54,5 +54,29 @@ public sealed class FakeGitEngine : IGitEngine
         }
 
         return Result(url);
+    }
+
+    public GitConflicts ConflictsResult { get; set; } = new("remote1", []);
+
+    /// <summary>When set, settling fails with this code (a remote that moved, a file that was not named).</summary>
+    public string? ResolveFailure { get; set; }
+
+    public List<GitResolution> Resolved { get; } = [];
+
+    public GitConflicts Conflicts(string url, string? branch, string folder, GitSecret? secret, CancellationToken cancellationToken) => ConflictsResult;
+
+    public GitSyncResult Resolve(string url, string? branch, string folder, GitSecret? secret, GitResolution resolution, CancellationToken cancellationToken)
+    {
+        if (ResolveFailure is not null)
+        {
+            throw new GitSyncException(ResolveFailure, "detail that must not be shown: /srv/secret");
+        }
+
+        lock (_gate)
+        {
+            Resolved.Add(resolution);
+        }
+
+        return new GitSyncResult(GitSyncAction.Merged, "merged1");
     }
 }

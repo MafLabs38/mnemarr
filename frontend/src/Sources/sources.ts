@@ -47,6 +47,7 @@ export type SyncError =
   | 'unreachable'
   | 'branch-not-found'
   | 'diverged'
+  | 'merge-conflict'
   | 'local-changes'
   | 'folder-not-empty'
   | 'different-repository'
@@ -146,7 +147,7 @@ export function useIndexSource(id: string) {
 
 /** What a sync of a Git source did: how the checkout changed, where it is now, and what reading it found. */
 export interface SyncReport {
-  action: 'Cloned' | 'Updated' | 'UpToDate';
+  action: 'Cloned' | 'Updated' | 'Merged' | 'UpToDate';
   head: string;
   index: IndexReport | null;
 }
