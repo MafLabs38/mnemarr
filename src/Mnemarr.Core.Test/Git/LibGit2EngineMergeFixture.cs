@@ -284,6 +284,7 @@ public sealed class LibGit2EngineMergeFixture : IDisposable
     [InlineData("img/diagram.png", "a\0b-ours", "a\0b-theirs")]
     [InlineData(".obsidian/app.json", "{\"ours\":1}", "{\"theirs\":1}")]
     [InlineData("notes/readme.txt", "ours", "theirs")]
+    [InlineData("notes/binary.md", "a\0b-ours", "a\0b-theirs")]
     public void should_leave_a_conflict_in_what_is_not_a_note_or_not_text_to_a_person_and_show_none_of_it(string path, string ours, string theirs)
     {
         Change(_server, path, "base", push: false);
@@ -303,6 +304,21 @@ public sealed class LibGit2EngineMergeFixture : IDisposable
         (file.Base, file.Ours, file.Theirs).Should().Be((null, null, null));
         failure.Code.Should().Be(GitFailure.MergeConflict);
         AssertUntouched(tip);
+    }
+
+    [Fact]
+    public void should_read_a_conflict_in_a_note_with_the_other_markdown_extension_as_a_note()
+    {
+        Change(_server, "notes/old.markdown", "base\n", push: false);
+        _engine.Push(_remote, null, _server, null, CancellationToken.None);
+        _engine.Sync(_remote, null, _desktop, null, null, CancellationToken.None);
+        Change(_server, "notes/old.markdown", "ours\n", push: false);
+        Change(_desktop, "notes/old.markdown", "theirs\n", push: true);
+
+        var file = Conflicts().Files.Should().ContainSingle().Subject;
+
+        file.ByHand.Should().BeFalse();
+        (file.Ours, file.Theirs).Should().Be(("ours\n", "theirs\n"));
     }
 
     [Fact]

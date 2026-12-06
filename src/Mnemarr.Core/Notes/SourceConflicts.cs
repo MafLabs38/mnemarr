@@ -50,6 +50,25 @@ public sealed class SourceConflicts
         return report;
     }
 
+    /// <summary>A text is valid Unicode, holds no NUL character and is at most 2 MB (in bytes, as the file will be), so that what is refused is said before anything is touched.</summary>
+    private static void CheckText(string content)
+    {
+        long bytes;
+        try
+        {
+            bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetByteCount(content);
+        }
+        catch (EncoderFallbackException)
+        {
+            throw new RejectedException(Problem.Invalid, "A text given is not valid Unicode (a lone surrogate): nothing was changed.");
+        }
+
+        if (content.Contains('\0', StringComparison.Ordinal) || bytes > MarkdownFileScanner.MaxFileBytes)
+        {
+            throw new RejectedException(Problem.Invalid, "A note is text, at most 2 MB, and holds no NUL character.");
+        }
+    }
+
     private static Dictionary<string, string?> Check(string remote, IReadOnlyList<ResolvedFile> files)
     {
         if (string.IsNullOrWhiteSpace(remote))
@@ -70,9 +89,9 @@ public sealed class SourceConflicts
                 throw new RejectedException(Problem.Invalid, "Each file has either its whole text or the order to remove it.");
             }
 
-            if (file.Content is not null && (file.Content.Contains('\0', StringComparison.Ordinal) || Encoding.UTF8.GetByteCount(file.Content) > MarkdownFileScanner.MaxFileBytes))
+            if (file.Content is not null)
             {
-                throw new RejectedException(Problem.Invalid, "A note is text, at most 2 MB, and holds no NUL character.");
+                CheckText(file.Content);
             }
 
             if (!resolutions.TryAdd(file.Path, file.Content))

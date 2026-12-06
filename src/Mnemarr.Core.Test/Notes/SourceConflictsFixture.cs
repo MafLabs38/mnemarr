@@ -84,6 +84,16 @@ public sealed class SourceConflictsFixture : IDisposable
     }
 
     [Fact]
+    public async Task should_accept_a_text_just_under_the_limit_measured_in_bytes()
+    {
+        var source = Declare();
+
+        var report = await _subject.ResolveAsync(Alice, source.Id, "remote1", One(new string('é', 1_000_000)), Token);
+
+        report.Git.Pushed.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task should_refuse_a_source_that_is_a_folder()
     {
         var source = Declare(git: false);
@@ -111,6 +121,8 @@ public sealed class SourceConflictsFixture : IDisposable
         { "remote1", [new ResolvedFile("a.md", "x", Remove: true)] },
         { "remote1", [new ResolvedFile("a.md", "x"), new ResolvedFile("a.md", "y")] },
         { "remote1", [new ResolvedFile("a.md", "no\0nul")] },
+        { "remote1", [new ResolvedFile("a.md", "lone \uD800 surrogate")] },
+        { "remote1", [new ResolvedFile("a.md", new string('é', 1_100_000))] },
     };
 
     [Theory]

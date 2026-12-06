@@ -1,6 +1,7 @@
 using System.Text;
 using LibGit2Sharp;
 using LibGit2Sharp.Handlers;
+using Mnemarr.Core.Indexing;
 
 namespace Mnemarr.Core.Git;
 
@@ -271,9 +272,9 @@ public sealed class LibGit2Engine : IGitEngine
         return new GitConflictFile(path, versions[0]?.GetContentText(), versions[1]?.GetContentText(), versions[2]?.GetContentText(), ByHand: false);
     }
 
-    /// <summary>A note is a visible Markdown file inside the repository, as everywhere else (ADR 0023 §2): plain names, none hidden, ending in <c>.md</c>.</summary>
+    /// <summary>A note is a visible Markdown file inside the repository, as everywhere else (ADR 0023 §2): plain names, none hidden, with a Markdown extension.</summary>
     private static bool IsNote(string path) =>
-        path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && path.Split('/').All(part => part.Length > 0 && !part.StartsWith('.'));
+        MarkdownNotes.MarkdownExtensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) && path.Split('/').All(part => part.Length > 0 && !part.StartsWith('.'));
 
     public string? Commit(string folder, IReadOnlyCollection<string> paths, string message, GitAuthor author)
     {
