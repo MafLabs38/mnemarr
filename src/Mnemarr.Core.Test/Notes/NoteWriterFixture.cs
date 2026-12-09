@@ -1,9 +1,11 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Mnemarr.Core.Accounts;
 using Mnemarr.Core.Audit;
 using Mnemarr.Core.Git;
 using Mnemarr.Core.Indexing;
+using Mnemarr.Core.Journal;
 using Mnemarr.Core.Notes;
 using Mnemarr.Core.Sources;
 using Mnemarr.Core.Test.Git;
@@ -21,6 +23,7 @@ public sealed class NoteWriterFixture : IDisposable
     private readonly SqliteSourceStore _store;
     private readonly SqliteNoteIndex _index;
     private readonly SqliteAuditLog _audit;
+    private readonly SourceCatalog _catalog;
     private readonly NoteWriter _writer;
     private readonly NoteReader _reader;
 
@@ -34,8 +37,8 @@ public sealed class NoteWriterFixture : IDisposable
         var policy = new GitPolicy(options, new GitCredentials(options));
         var indexer = new SourceIndexer(_index, paths, new ScanOutcomes(), _clock, _locks);
         var browser = new SqliteNoteBrowser(_workspace.Database);
-        var catalog = new SourceCatalog(_store, _audit, paths, _clock, policy);
-        _writer = new NoteWriter(catalog, paths, _locks, indexer, new SourceSync(_engine, policy, indexer, paths, _locks, _syncs, _clock), browser, _audit);
+        _catalog = new SourceCatalog(_store, _audit, paths, _clock, policy);
+        _writer = new NoteWriter(_catalog, paths, _locks, indexer, new SourceSync(_engine, policy, indexer, paths, _locks, _syncs, _clock), browser, _audit);
         _reader = new NoteReader(_store, browser, paths);
     }
 
@@ -573,5 +576,68 @@ public sealed class NoteWriterFixture : IDisposable
         var write = () => _writer.AppendAsync(Alice, source.Id, "a.md", new string('x', (int)MarkdownFileScanner.MaxFileBytes), Token);
 
         (await write.Should().ThrowAsync<RejectedException>()).Which.Problem.Should().Be(Problem.Invalid);
+    }
+    private const string FakeToken = "ghp_0123456789abcdefghijklmnopqrstuv";
+
+    [Fact]
+    public async Task should_mask_a_secret_in_a_note_of_the_journal_of_the_agents_whether_it_is_created_replaced_or_appended_to()
+    {
+        var journal = Declare("journal", SourceKind.AgentsJournal, SourceMode.ReadWrite, git: false);
+        var knowledge = Declare("vault");
+
+        var created = await _writer.CreateAsync(Alice, journal.Id, "shop/a.md", $"# a\nGITHUB_TOKEN={FakeToken}\n", Token);
+        await _writer.UpdateAsync(Alice, journal.Id, "shop/a.md", $"# a\nagain {FakeToken}\n", created.Version, Token);
+        await _writer.AppendAsync(Alice, journal.Id, "shop/a.md", $"and {FakeToken}", Token);
+        await _writer.CreateAsync(Alice, knowledge.Id, "a.md", $"# a\n{FakeToken}\n", Token);
+
+        Read(journal, "shop/a.md").Should().NotContain(FakeToken).And.Contain("[masked:github-token]");
+        Read(knowledge, "a.md").Should().Contain(FakeToken, "only the journal is masked on the way in: a note of a person is theirs");
+    }
+
+    [Fact]
+    public async Task should_forget_the_notes_of_the_journal_that_were_last_written_before_the_limit_and_keep_the_others()
+    {
+        var journal = Declare("journal", SourceKind.AgentsJournal, SourceMode.ReadWrite, git: false, ("shop/old.md", "# old\nstale words"), ("shop/new.md", "# new\nfresh words"), ("other/old.md", "# other\nstale words"));
+        var indexer = new SourceIndexer(_index, _workspace.Paths(), new ScanOutcomes(), _clock, _locks);
+        await indexer.IndexAsync(journal, Token);
+        File.SetLastWriteTimeUtc(Path.Combine(journal.Path, "shop/old.md"), _clock.GetUtcNow().UtcDateTime.AddDays(-100));
+        File.SetLastWriteTimeUtc(Path.Combine(journal.Path, "other/old.md"), _clock.GetUtcNow().UtcDateTime.AddDays(-100));
+
+        var removed = await _writer.ExpireAsync(journal, _clock.GetUtcNow().AddDays(-90), Token);
+
+        removed.Should().Be(2);
+        File.Exists(Path.Combine(journal.Path, "shop/new.md")).Should().BeTrue();
+        File.Exists(Path.Combine(journal.Path, "shop/old.md")).Should().BeFalse();
+        Directory.Exists(Path.Combine(journal.Path, "other")).Should().BeFalse("a folder left empty goes with its last note");
+        Directory.Exists(Path.Combine(journal.Path, NoteWriter.TrashFolder)).Should().BeFalse("an expired note is forgotten, not kept in a trash");
+        Hits("stale").Should().BeEmpty();
+        Hits("fresh").Should().Equal("shop/new.md");
+        _audit.Recent(10, "note.expired").Should().ContainSingle().Which.Actor.Should().Be(NoteWriter.ExpiryActor);
+    }
+
+    [Fact]
+    public async Task should_leave_a_journal_alone_when_it_is_read_only()
+    {
+        var journal = Declare("journal", SourceKind.AgentsJournal, SourceMode.ReadOnly, git: false, ("old.md", "# old"));
+        File.SetLastWriteTimeUtc(Path.Combine(journal.Path, "old.md"), _clock.GetUtcNow().UtcDateTime.AddDays(-100));
+
+        var removed = await _writer.ExpireAsync(journal, _clock.GetUtcNow().AddDays(-90), Token);
+
+        removed.Should().Be(0);
+        File.Exists(Path.Combine(journal.Path, "old.md")).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(90, false)]
+    [InlineData(0, true)]
+    public async Task should_apply_the_retention_of_the_setting_and_keep_everything_when_it_is_zero(int days, bool kept)
+    {
+        var journal = Declare("journal", SourceKind.AgentsJournal, SourceMode.ReadWrite, git: false, ("old.md", "# old"));
+        File.SetLastWriteTimeUtc(Path.Combine(journal.Path, "old.md"), _clock.GetUtcNow().UtcDateTime.AddDays(-100));
+        var service = new JournalRetentionService(_catalog, _writer, Options.Create(new JournalOptions { RetentionDays = days }), _clock, NullLogger<JournalRetentionService>.Instance);
+
+        await service.PruneAsync(Token);
+
+        File.Exists(Path.Combine(journal.Path, "old.md")).Should().Be(kept);
     }
 }

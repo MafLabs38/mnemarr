@@ -25,6 +25,8 @@ public static class SourceKinds
         new(SourceKind.Conversations, Min: 0, Max: 1, SourceMode.ReadOnly, NotesWritable: false, Declarable: false),
         // The ideas vault is where people and the chat keep ideas: at most one, and open for writing from the start (ADR 0052). The consolidation never writes in it.
         new(SourceKind.Ideas, Min: 0, Max: 1, SourceMode.ReadWrite),
+        // The journal of the agents is written by a service account whose key is limited to it, masked on the way in and forgotten after a retention: at most one, open for writing from the start (ADR 0055).
+        new(SourceKind.AgentsJournal, Min: 0, Max: 1, SourceMode.ReadWrite),
     ];
 
     public static SourceKindRule Of(SourceKind kind) => All.Single(rule => rule.Kind == kind);

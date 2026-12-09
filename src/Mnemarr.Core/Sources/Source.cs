@@ -17,6 +17,9 @@ public enum SourceKind
 
     /// <summary>The ideas vault: an idea is a folder with a card and a life cycle (ADR 0052).</summary>
     Ideas,
+
+    /// <summary>The journal of the agents: one note per mission, written by the service account of a product that acts, read by assistants and agents, forgotten after a retention (ADR 0055).</summary>
+    AgentsJournal,
 }
 
 /// <summary>Whether Mnemarr may change what the source holds (D-35). A setting of each source.</summary>

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Mnemarr.Core.Accounts;
 using Mnemarr.Core.Audit;
+using Mnemarr.Core.Conversations;
 using Mnemarr.Core.Git;
 using Mnemarr.Core.Indexing;
 using Mnemarr.Core.Sources;
@@ -59,7 +60,7 @@ public sealed class NoteWriter
         InLockAsync(actor, sourceId, cancellationToken, async (source, folder) =>
         {
             var full = Resolve(folder, path);
-            var bytes = Encode(content);
+            var bytes = Encode(Masked(source, content));
             if (File.Exists(full) || Directory.Exists(full))
             {
                 throw new RejectedException(Problem.Conflict, "There is already a note at this path.");
@@ -82,7 +83,7 @@ public sealed class NoteWriter
                 throw new RejectedException(Problem.Conflict, "The note changed since it was read: read it again before changing it.");
             }
 
-            var bytes = Encode(KeepLineEndings(Encoding.UTF8.GetString(current), content));
+            var bytes = Encode(Masked(source, KeepLineEndings(Encoding.UTF8.GetString(current), content)));
             WriteAtomic(full, bytes, overwrite: true);
             await _indexer.IndexNoteAsync(source, path, cancellationToken);
             _audit.Append(actor.Name, "note.updated", Target(source, path));
@@ -96,7 +97,7 @@ public sealed class NoteWriter
             var full = Resolve(folder, path);
             var current = Encoding.UTF8.GetString(Existing(full));
             var separator = current.Length == 0 || current.EndsWith('\n') ? string.Empty : "\n";
-            var bytes = Encode(current + separator + text);
+            var bytes = Encode(Masked(source, current + separator + text));
             WriteAtomic(full, bytes, overwrite: true);
             await _indexer.IndexNoteAsync(source, path, cancellationToken);
             _audit.Append(actor.Name, "note.updated", Target(source, path));
@@ -170,6 +171,55 @@ public sealed class NoteWriter
             _audit.Append(actor.Name, "note.removed", Target(source, path));
             return Task.FromResult(Publish(source, $"Remove {path}", actor, [path], cancellationToken));
         });
+
+    /// <summary>
+    /// Forgets the notes of a source that nobody has written to since <paramref name="before"/> (the retention of the journal of the agents,
+    /// ADR 0055): the file is deleted for good, not moved to the trash, and its passages leave the index. A source open to nobody for writing is left alone.
+    /// The number of notes forgotten.
+    /// </summary>
+    public async Task<int> ExpireAsync(Source source, DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await InLockAsync(new NoteActor(SourceScope.All, ExpiryActor), source.Id, cancellationToken, (current, folder) =>
+            {
+                var expired = new List<string>();
+                foreach (var full in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                {
+                    var relative = Path.GetRelativePath(folder, full).Replace(Path.DirectorySeparatorChar, '/');
+                    if (relative.Split('/').Any(part => part.StartsWith('.')) || !MarkdownNotes.MarkdownExtensions.Any(extension => relative.EndsWith(extension, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+
+                    if (new DateTimeOffset(File.GetLastWriteTimeUtc(full), TimeSpan.Zero) < before)
+                    {
+                        File.Delete(full);
+                        PruneEmptyFolders(Path.GetDirectoryName(full)!, folder);
+                        _indexer.ForgetNote(current, relative);
+                        expired.Add(relative);
+                    }
+                }
+
+                if (expired.Count > 0)
+                {
+                    _audit.Append(ExpiryActor, "note.expired", $"{current.Name}: {expired.Count}");
+                }
+
+                return Task.FromResult(expired.Count);
+            });
+        }
+        catch (RejectedException)
+        {
+            // The source is read-only, busy or not on the disk: nothing is forgotten now, and the next pass tries again.
+            return 0;
+        }
+    }
+
+    /// <summary>The name under which the retention of the journal appears in the audit log.</summary>
+    public const string ExpiryActor = "retention";
+
+    private static string Masked(Source source, string text) => source.Kind == SourceKind.AgentsJournal ? SecretMasker.Mask(text) : text;
 
     private async Task<T> InLockAsync<T>(NoteActor actor, Guid sourceId, CancellationToken cancellationToken, Func<Source, string, Task<T>> change)
     {

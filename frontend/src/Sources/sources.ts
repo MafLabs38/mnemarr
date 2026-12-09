@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGetText, apiSend, apiSendYaml } from 'Helpers/Api/apiGet';
 import { isApiPath, useApiQuery } from 'Helpers/Hooks/useApiQuery';
 
-export type SourceKind = 'Knowledge' | 'Memory' | 'ApplicationDocs' | 'Conversations' | 'Ideas';
+export type SourceKind = 'Knowledge' | 'Memory' | 'ApplicationDocs' | 'Conversations' | 'Ideas' | 'AgentsJournal';
 export type SourceMode = 'ReadOnly' | 'ReadWrite';
 
 export interface SourceItem {

@@ -15,6 +15,9 @@ public sealed class ConfigurationDocument
 
     /// <summary>The ideas vault (ADR 0052): a list for the shape's sake, with at most one entry.</summary>
     public List<SourceEntry>? Ideas { get; set; }
+
+    /// <summary>The journal of the agents (ADR 0055): a list for the shape's sake, with at most one entry.</summary>
+    public List<SourceEntry>? AgentsJournal { get; set; }
 }
 
 /// <summary>A source as the document says it. The name of the memory vault is optional (it is called <c>memory</c>); the mode is the default of its kind when it is not given.</summary>

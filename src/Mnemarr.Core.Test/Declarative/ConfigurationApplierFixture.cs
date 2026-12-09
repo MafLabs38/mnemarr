@@ -71,6 +71,16 @@ public sealed class ConfigurationApplierFixture : IDisposable
     }
 
     [Fact]
+    public void should_declare_the_journal_of_the_agents_open_for_writing_and_refuse_two_of_them()
+    {
+        var created = _subject.Apply(new ConfigurationDocument { AgentsJournal = [new SourceEntry { Name = "agents-journal", Path = Folder("journal") }] }, "ci");
+        var two = _subject.Apply(new ConfigurationDocument { AgentsJournal = [new SourceEntry { Name = "a", Path = Folder("a") }, new SourceEntry { Name = "b", Path = Folder("b") }] }, "ci");
+
+        created.Items.Should().ContainSingle().Which.Should().Match<PlanItem>(item => item.Action == PlanAction.Create && item.Kind == SourceKind.AgentsJournal && item.Mode == SourceMode.ReadWrite);
+        two.Errors.Should().ContainSingle().Which.Should().Contain("at most one journal");
+    }
+
+    [Fact]
     public void should_declare_a_source_that_is_a_git_checkout_and_keep_it_when_the_same_document_is_applied_again()
     {
         var applier = GitApplier();

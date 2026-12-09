@@ -283,6 +283,11 @@ const en = {
   IdeasTitle: 'Ideas vault',
   IdeasNotesPurpose:
     'Your ideas: one folder each, with its card and whatever grows around it. Kept by you and by the chat; browse them on the Incubator page.',
+  AgentsJournalPurpose:
+    'What the agents did: one note per mission, written by the service account of a product that acts, and forgotten after its retention. At most one.',
+  AgentsJournalTitle: 'Agents journal',
+  AgentsJournalNotesPurpose:
+    'What the agents did, one note per mission, with the repository it was about. Written by the product that runs them, read by the agents that need the context, forgotten after its retention.',
   Incubator: 'Incubator',
   IncubatorLead: 'Every idea at a glance. Hover a line (or open its summary) to read it.',
   IncubatorNoVault: 'There is no ideas vault yet.',

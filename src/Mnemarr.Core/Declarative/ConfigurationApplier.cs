@@ -174,6 +174,11 @@ public sealed class ConfigurationApplier
         {
             yield return SourceKind.Ideas;
         }
+
+        if (document.AgentsJournal is not null)
+        {
+            yield return SourceKind.AgentsJournal;
+        }
     }
 
     private List<Wanted> WantedSources(ConfigurationDocument document, List<string> errors)
@@ -193,6 +198,15 @@ public sealed class ConfigurationApplier
         else
         {
             AddAll(wanted, errors, SourceKind.Ideas, document.Ideas, "ideas");
+        }
+
+        if (document.AgentsJournal is { Count: > 1 })
+        {
+            errors.Add("agentsJournal: there is at most one journal of the agents.");
+        }
+        else
+        {
+            AddAll(wanted, errors, SourceKind.AgentsJournal, document.AgentsJournal, "agentsJournal");
         }
 
         foreach (var duplicate in wanted.GroupBy(w => w.Name, StringComparer.Ordinal).Where(group => group.Count() > 1))

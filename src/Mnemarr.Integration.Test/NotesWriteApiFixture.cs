@@ -182,6 +182,37 @@ public sealed class NotesWriteApiFixture : IClassFixture<MnemarrFactory>, IAsync
         (await scoped.PostAsJsonAsync(Note(other, "a.md"), new { content = "# A" }, Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task should_let_a_scoped_service_account_write_the_journal_of_the_agents_masked_and_a_scoped_reader_read_it_and_nothing_else()
+    {
+        var folder = Path.Combine(_factory.DataFolder, "sources", "agents-journal");
+        Directory.CreateDirectory(folder);
+        var declared = await _callers["Operator"].PostAsJsonAsync("/api/v1/sources", new { name = "agents-journal", kind = "AgentsJournal", mode = "ReadWrite", path = folder }, Token);
+        declared.StatusCode.Should().Be(HttpStatusCode.Created, await declared.Content.ReadAsStringAsync(Token));
+        var journal = (await declared.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("id").GetGuid();
+        var (other, _) = await SourceAsync(Callers.Unique("other"));
+        using var writer = await ScopedClientAsync("Assistant", journal);
+        using var reader = await ScopedClientAsync("Reader", journal);
+
+        var written = await writer.PostAsJsonAsync(Note(journal, "shop/mission-1.md"), new { content = "---\nrepository: org/shop\n---\n# Mission 1\nthe agent printed ghp_0123456789abcdefghijklmnopqrstuv\n" }, Token);
+        var read = await GetAsync(reader, journal, "shop/mission-1.md");
+        var refused = await reader.PostAsJsonAsync(Note(journal, "shop/mission-2.md"), new { content = "# no" }, Token);
+        var elsewhere = await writer.PostAsJsonAsync(Note(other, "a.md"), new { content = "# no" }, Token);
+
+        written.StatusCode.Should().Be(HttpStatusCode.Created);
+        read.GetProperty("raw").GetString().Should().Contain("repository: org/shop").And.Contain("[masked:github-token]").And.NotContain("ghp_0123");
+        File.ReadAllText(Path.Combine(folder, "shop/mission-1.md")).Should().NotContain("ghp_0123");
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        elsewhere.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    private async Task<HttpClient> ScopedClientAsync(string role, Guid source)
+    {
+        var service = await Callers.CreateAsync(_callers.Admin, new { name = Callers.Unique("svc"), kind = "Service", role });
+        var created = await _callers.Admin.PostAsJsonAsync($"/api/v1/accounts/{service}/keys", new { name = "scoped", sources = new[] { source } }, Token);
+        return _factory.CreateKeyClient((await created.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("secret").GetString()!);
+    }
+
     [Theory]
     [InlineData("../x.md")]
     [InlineData(".hidden/x.md")]
