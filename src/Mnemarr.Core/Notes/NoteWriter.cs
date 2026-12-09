@@ -31,6 +31,9 @@ public sealed class NoteWriter
     /// <summary>The hidden folder of a plain source where a removed note goes.</summary>
     public const string TrashFolder = ".mnemarr-trash";
 
+    /// <summary>The name under which the retention of the journal appears in the audit log.</summary>
+    public const string ExpiryActor = "retention";
+
     private const int MaxPathLength = 300;
     private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(10);
 
@@ -184,15 +187,12 @@ public sealed class NoteWriter
             return await InLockAsync(new NoteActor(SourceScope.All, ExpiryActor), source.Id, cancellationToken, (current, folder) =>
             {
                 var expired = new List<string>();
-                foreach (var full in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                // Walked like the indexer walks a source: a link is not followed, so that a folder that points outside is never emptied.
+                var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
+                foreach (var full in Directory.EnumerateFiles(folder, "*", options).ToList())
                 {
                     var relative = Path.GetRelativePath(folder, full).Replace(Path.DirectorySeparatorChar, '/');
-                    if (relative.Split('/').Any(part => part.StartsWith('.')) || !MarkdownNotes.MarkdownExtensions.Any(extension => relative.EndsWith(extension, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        continue;
-                    }
-
-                    if (new DateTimeOffset(File.GetLastWriteTimeUtc(full), TimeSpan.Zero) < before)
+                    if (MarkdownNotes.IsNote(relative) && !SourcePaths.CrossesLink(full, folder) && new DateTimeOffset(File.GetLastWriteTimeUtc(full), TimeSpan.Zero) < before)
                     {
                         File.Delete(full);
                         PruneEmptyFolders(Path.GetDirectoryName(full)!, folder);
@@ -216,10 +216,7 @@ public sealed class NoteWriter
         }
     }
 
-    /// <summary>The name under which the retention of the journal appears in the audit log.</summary>
-    public const string ExpiryActor = "retention";
-
-    private static string Masked(Source source, string text) => source.Kind == SourceKind.AgentsJournal ? SecretMasker.Mask(text) : text;
+    private static string Masked(Source source, string text) => SourceKinds.Of(source.Kind).MaskOnWrite ? SecretMasker.Mask(text) : text;
 
     private async Task<T> InLockAsync<T>(NoteActor actor, Guid sourceId, CancellationToken cancellationToken, Func<Source, string, Task<T>> change)
     {

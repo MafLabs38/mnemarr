@@ -72,6 +72,7 @@ public sealed class SourceCatalog
         }
 
         name = CheckedName(name);
+        RefuseCheckoutOfPlainFolder(kind, repository);
         lock (Gate)
         {
             var checkedRepository = CheckedRepository(repository);
@@ -117,6 +118,15 @@ public sealed class SourceCatalog
     /// events, so that whatever a change of a source brings later is written once. The caller holds <see cref="Gate"/>, has checked the
     /// document, and passes a name and a folder that were checked.
     /// </summary>
+    /// <summary>A kind that is a plain folder (the journal of the agents) is never a Git checkout: what it holds is deleted by a retention, which a repository would keep.</summary>
+    internal static void RefuseCheckoutOfPlainFolder(SourceKind kind, GitRepository? repository)
+    {
+        if (repository is not null && !SourceKinds.Of(kind).GitCheckout)
+        {
+            throw new RejectedException(Problem.Invalid, "A source of this kind is a plain folder: it is not a Git checkout.");
+        }
+    }
+
     internal void AddManaged(string name, SourceKind kind, SourceMode mode, string path, GitRepository? repository, string actor) =>
         Insert(new Source(Guid.NewGuid(), name, kind, mode, path, _clock.GetUtcNow(), Managed: true, Repository: repository), actor);
 
@@ -163,6 +173,7 @@ public sealed class SourceCatalog
         {
             var current = Get(id, scope);
             RefuseIfManaged(current);
+            RefuseCheckoutOfPlainFolder(current.Kind, repository);
             // Before any look at the disk: a caller who may not change the folder must not learn, from the kind of refusal, what is there.
             if (scope.Sources is not null && ChangesIdentity(current, name, path, repository))
             {

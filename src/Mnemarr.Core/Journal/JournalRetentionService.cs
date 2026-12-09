@@ -1,16 +1,15 @@
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mnemarr.Core.Accounts;
+using Mnemarr.Core.Hosting;
 using Mnemarr.Core.Notes;
 using Mnemarr.Core.Sources;
 
 namespace Mnemarr.Core.Journal;
 
 /// <summary>Forgets the notes of the journal of the agents that were last written more than <see cref="JournalOptions.RetentionDays"/> ago: at start, then every six hours (ADR 0055).</summary>
-public sealed partial class JournalRetentionService : BackgroundService
+public sealed partial class JournalRetentionService : PeriodicPassService
 {
-    private static readonly TimeSpan Every = TimeSpan.FromHours(6);
     private readonly SourceCatalog _catalog;
     private readonly NoteWriter _writer;
     private readonly IOptions<JournalOptions> _options;
@@ -18,6 +17,7 @@ public sealed partial class JournalRetentionService : BackgroundService
     private readonly ILogger<JournalRetentionService> _logger;
 
     public JournalRetentionService(SourceCatalog catalog, NoteWriter writer, IOptions<JournalOptions> options, TimeProvider clock, ILogger<JournalRetentionService> logger)
+        : base(TimeSpan.FromHours(6), clock)
     {
         _catalog = catalog;
         _writer = writer;
@@ -26,17 +26,7 @@ public sealed partial class JournalRetentionService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        // Start does not wait for the first pass: a slow disk must not hold the host back.
-        await Task.Yield();
-        using var timer = new PeriodicTimer(Every, _clock);
-        do
-        {
-            await PruneAsync(stoppingToken);
-        }
-        while (await WaitAsync(timer, stoppingToken));
-    }
+    protected override Task PassAsync(CancellationToken cancellationToken) => PruneAsync(cancellationToken);
 
     /// <summary>One pass.</summary>
     internal async Task PruneAsync(CancellationToken cancellationToken)
@@ -62,18 +52,6 @@ public sealed partial class JournalRetentionService : BackgroundService
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogFailed(ex);
-        }
-    }
-
-    private static async Task<bool> WaitAsync(PeriodicTimer timer, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await timer.WaitForNextTickAsync(cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
         }
     }
 

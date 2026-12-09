@@ -4,7 +4,7 @@ The agents journal is where a product that acts on your applications (Orchestrar
 
 ## Set it up
 
-1. **Declare the source**: in the configuration document, a section `agentsJournal` with one entry (a plain folder, not a Git checkout), or on the Sources page, kind *Agents journal*. It is open for writing from the start.
+1. **Declare the source**: in the configuration document, a section `agentsJournal` with one entry (a plain folder: a Git checkout is refused, because the retention deletes files), or on the Sources page, kind *Agents journal*. It is open for writing from the start.
 2. **Create two service accounts** (Accounts, then Keys), each with a key **limited to the journal** (the key's list of sources):
    - one with the role `Assistant`, for the product that writes the notes;
    - one with the role `Reader`, for the agents that consult it. It can search and read the journal and nothing else, and it cannot write.

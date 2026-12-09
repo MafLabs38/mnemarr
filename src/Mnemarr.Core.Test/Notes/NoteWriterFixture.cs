@@ -14,6 +14,8 @@ namespace Mnemarr.Core.Test.Notes;
 
 public sealed class NoteWriterFixture : IDisposable
 {
+    // Made up on the spot, so that no token-shaped text sits in the source: it has the shape of a GitHub token and opens nothing.
+    private static readonly string FakeToken = "ghp_" + new string('a', 36);
     private static readonly NoteActor Alice = new(SourceScope.All, "alice");
     private readonly TestWorkspace _workspace = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 4, 9, 0, 0, TimeSpan.Zero));
@@ -577,8 +579,6 @@ public sealed class NoteWriterFixture : IDisposable
 
         (await write.Should().ThrowAsync<RejectedException>()).Which.Problem.Should().Be(Problem.Invalid);
     }
-    private const string FakeToken = "ghp_0123456789abcdefghijklmnopqrstuv";
-
     [Fact]
     public async Task should_mask_a_secret_in_a_note_of_the_journal_of_the_agents_whether_it_is_created_replaced_or_appended_to()
     {
@@ -633,11 +633,38 @@ public sealed class NoteWriterFixture : IDisposable
     public async Task should_apply_the_retention_of_the_setting_and_keep_everything_when_it_is_zero(int days, bool kept)
     {
         var journal = Declare("journal", SourceKind.AgentsJournal, SourceMode.ReadWrite, git: false, ("old.md", "# old"));
+        var vault = Declare("vault", notes: ("old.md", "# a person's old note"));
         File.SetLastWriteTimeUtc(Path.Combine(journal.Path, "old.md"), _clock.GetUtcNow().UtcDateTime.AddDays(-100));
+        File.SetLastWriteTimeUtc(Path.Combine(vault.Path, "old.md"), _clock.GetUtcNow().UtcDateTime.AddDays(-100));
         var service = new JournalRetentionService(_catalog, _writer, Options.Create(new JournalOptions { RetentionDays = days }), _clock, NullLogger<JournalRetentionService>.Instance);
 
         await service.PruneAsync(Token);
 
         File.Exists(Path.Combine(journal.Path, "old.md")).Should().Be(kept);
+        File.Exists(Path.Combine(vault.Path, "old.md")).Should().BeTrue("the retention is the journal's: a person's note is never forgotten by it");
+    }
+
+    [Fact]
+    public async Task should_forget_only_notes_of_the_journal_and_leave_hidden_folders_other_files_and_what_a_link_leads_to()
+    {
+        var journal = Declare("journal", SourceKind.AgentsJournal, SourceMode.ReadWrite, git: false, ("shop/old.md", "# old"), (".hidden/old.md", "# hidden"), ("shop/chart.png", "not a note"));
+        var outside = _workspace.Folder("outside");
+        TestWorkspace.Write(outside, "old.md", "# not in the journal");
+        Directory.CreateSymbolicLink(Path.Combine(journal.Path, "linked"), outside);
+        var old = _clock.GetUtcNow().UtcDateTime.AddDays(-100);
+        foreach (var file in new[] { "shop/old.md", ".hidden/old.md", "shop/chart.png" })
+        {
+            File.SetLastWriteTimeUtc(Path.Combine(journal.Path, file), old);
+        }
+
+        File.SetLastWriteTimeUtc(Path.Combine(outside, "old.md"), old);
+
+        var removed = await _writer.ExpireAsync(journal, _clock.GetUtcNow().AddDays(-90), Token);
+
+        removed.Should().Be(1);
+        File.Exists(Path.Combine(journal.Path, "shop/old.md")).Should().BeFalse();
+        File.Exists(Path.Combine(journal.Path, ".hidden/old.md")).Should().BeTrue();
+        File.Exists(Path.Combine(journal.Path, "shop/chart.png")).Should().BeTrue();
+        File.Exists(Path.Combine(outside, "old.md")).Should().BeTrue("a link is not followed: what it leads to is not the journal's");
     }
 }
