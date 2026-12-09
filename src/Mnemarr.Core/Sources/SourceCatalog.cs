@@ -113,11 +113,6 @@ public sealed class SourceCatalog
         }
     }
 
-    /// <summary>
-    /// The writes of configuration as code (ADR 0020). They are the same writes as the hand path, with the same rules and the same audit
-    /// events, so that whatever a change of a source brings later is written once. The caller holds <see cref="Gate"/>, has checked the
-    /// document, and passes a name and a folder that were checked.
-    /// </summary>
     /// <summary>A kind that is a plain folder (the journal of the agents) is never a Git checkout: what it holds is deleted by a retention, which a repository would keep.</summary>
     internal static void RefuseCheckoutOfPlainFolder(SourceKind kind, GitRepository? repository)
     {
@@ -127,6 +122,11 @@ public sealed class SourceCatalog
         }
     }
 
+    /// <summary>
+    /// The writes of configuration as code (ADR 0020). They are the same writes as the hand path, with the same rules and the same audit
+    /// events, so that whatever a change of a source brings later is written once. The caller holds <see cref="Gate"/>, has checked the
+    /// document, and passes a name and a folder that were checked.
+    /// </summary>
     internal void AddManaged(string name, SourceKind kind, SourceMode mode, string path, GitRepository? repository, string actor) =>
         Insert(new Source(Guid.NewGuid(), name, kind, mode, path, _clock.GetUtcNow(), Managed: true, Repository: repository), actor);
 

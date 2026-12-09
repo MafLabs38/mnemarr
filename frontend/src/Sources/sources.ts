@@ -67,6 +67,8 @@ export interface SourceKindItem {
   defaultMode: SourceMode;
   /** False for a kind that Mnemarr creates itself (the conversations): there is nothing to declare. */
   declarable: boolean;
+  /** False for a kind that is a plain folder, never a Git checkout (the agents journal). */
+  gitCheckout: boolean;
 }
 
 export interface NewSource {

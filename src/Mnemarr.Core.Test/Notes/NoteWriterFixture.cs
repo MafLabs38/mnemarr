@@ -650,7 +650,15 @@ public sealed class NoteWriterFixture : IDisposable
         var journal = Declare("journal", SourceKind.AgentsJournal, SourceMode.ReadWrite, git: false, ("shop/old.md", "# old"), (".hidden/old.md", "# hidden"), ("shop/chart.png", "not a note"));
         var outside = _workspace.Folder("outside");
         TestWorkspace.Write(outside, "old.md", "# not in the journal");
-        Directory.CreateSymbolicLink(Path.Combine(journal.Path, "linked"), outside);
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Combine(journal.Path, "linked"), outside);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            Assert.Skip("This machine does not let a test make a symbolic link.");
+        }
+
         var old = _clock.GetUtcNow().UtcDateTime.AddDays(-100);
         foreach (var file in new[] { "shop/old.md", ".hidden/old.md", "shop/chart.png" })
         {

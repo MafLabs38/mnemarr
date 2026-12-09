@@ -14,6 +14,7 @@ const kindsWith = (counts: { Memory: number; Knowledge: number; ApplicationDocs:
     satisfied: counts.Memory >= 1,
     defaultMode: 'ReadOnly',
     declarable: true,
+    gitCheckout: true,
   },
   {
     kind: 'Knowledge',
@@ -23,6 +24,7 @@ const kindsWith = (counts: { Memory: number; Knowledge: number; ApplicationDocs:
     satisfied: true,
     defaultMode: 'ReadOnly',
     declarable: true,
+    gitCheckout: true,
   },
   {
     kind: 'ApplicationDocs',
@@ -32,6 +34,7 @@ const kindsWith = (counts: { Memory: number; Knowledge: number; ApplicationDocs:
     satisfied: true,
     defaultMode: 'ReadOnly',
     declarable: true,
+    gitCheckout: true,
   },
   {
     kind: 'Conversations',
@@ -41,6 +44,17 @@ const kindsWith = (counts: { Memory: number; Knowledge: number; ApplicationDocs:
     satisfied: true,
     defaultMode: 'ReadOnly',
     declarable: false,
+    gitCheckout: true,
+  },
+  {
+    kind: 'AgentsJournal',
+    required: false,
+    unique: true,
+    count: 0,
+    satisfied: true,
+    defaultMode: 'ReadWrite',
+    declarable: true,
+    gitCheckout: false,
   },
 ];
 
@@ -124,6 +138,18 @@ const callsOf = (fetchMock: ReturnType<typeof server>, method: string, url: stri
   findCall(fetchMock, ([u, init]) => u === url && (init as RequestInit | undefined)?.method === method);
 
 describe('Sources', () => {
+  it('offers the choice of a Git checkout for a vault and not for the agents journal, which is a plain folder', async () => {
+    server();
+
+    renderWithProviders(<Sources />);
+
+    const knowledge = await screen.findByRole('region', { name: 'Knowledge vaults' });
+    const journal = await screen.findByRole('region', { name: 'Agents journal' });
+    expect(within(knowledge).getByLabelText('Origin')).toBeInTheDocument();
+    expect(within(journal).queryByLabelText('Origin')).not.toBeInTheDocument();
+    expect(within(journal).getByLabelText('Name')).toBeInTheDocument();
+  });
+
   it('shows each kind of source in its own section, with what each one holds and when it was indexed', async () => {
     server();
 
