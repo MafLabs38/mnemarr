@@ -30,6 +30,14 @@ async function breakStatusEndpoint(page: Page) {
   await page.route('**/api/v1/system/status', (route) => route.fulfill({ status: 503 }));
 }
 
+/** The health endpoint answers 503: the Overview then says that Mnemarr is unreachable. */
+async function breakHealthEndpoint(page: Page) {
+  await page.route('**/api/v1/system/health', (route) => route.fulfill({ status: 503 }));
+}
+
+/** The one-word state at the top of the Overview, from the health of the checks (whichever it is on a fresh install). */
+const OVERVIEW_STATE = /^(Healthy|Degraded|Unhealthy)$/;
+
 test.describe('smoke @smoke', () => {
   test('the application is alive and ready', { tag: '@browserless' }, async ({ request }) => {
     expect((await request.get('/health/live')).status()).toBe(200);
@@ -112,12 +120,11 @@ test.describe('smoke @smoke', () => {
     await expect(badge.locator('img')).toBeVisible();
   });
 
-  test('the overview says the API is reachable', async ({ page }) => {
+  test('the overview says how Mnemarr is, from the health of its checks', async ({ page }) => {
     await signIn(page);
 
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
-    await expect(page.getByText('API reachable')).toBeVisible();
-    await expect(page.getByText('Nothing to remember yet.')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: OVERVIEW_STATE })).toBeVisible();
   });
 
   test('the menu leads to the system status, which shows real values', async ({ page }) => {
@@ -164,7 +171,7 @@ test.describe('smoke @smoke', () => {
     page.on('pageerror', (error) => problems.push(error.message));
 
     await signIn(page);
-    await expect(page.getByText('API reachable')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: OVERVIEW_STATE })).toBeVisible();
     await page.goto('/system/status');
     await expect(page.getByRole('region', { name: 'About' }).getByText('Version')).toBeVisible();
 
@@ -173,10 +180,10 @@ test.describe('smoke @smoke', () => {
 
   test('the overview has no accessibility violation, online or unreachable', async ({ page }) => {
     await signIn(page);
-    await expect(page.getByText('API reachable')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: OVERVIEW_STATE })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-    await breakStatusEndpoint(page);
+    await breakHealthEndpoint(page);
     await page.reload();
     await expect(page.getByText('Unreachable')).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
