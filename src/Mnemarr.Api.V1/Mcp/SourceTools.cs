@@ -60,7 +60,7 @@ public sealed class SourceTools
     [Description("Declares a source of notes: a folder that Mnemarr may use (list_sources shows the existing ones), optionally the checkout of a Git repository, so that notes written in it are committed and pushed.")]
     public object CreateSource(
         [Description("The name of the source.")] string name,
-        [Description("Knowledge (a vault of notes such as courses), Memory (the memory vault), ApplicationDocs or Ideas (the ideas vault of the incubator; at most one).")] string kind,
+        [Description("Knowledge (a vault of notes such as courses), Memory (the memory vault), ApplicationDocs, Ideas (the ideas vault of the incubator; at most one) or AgentsJournal (the journal of the agents; at most one).")] string kind,
         [Description(ModeHelp)] string mode,
         [Description("The folder, inside the folders the operator allows.")] string path,
         [Description("The address (https) of a Git repository: the source is then its checkout, kept in step by pull and push.")] string? repository_url = null,
@@ -137,7 +137,7 @@ public sealed class SourceTools
     private static SourceKind ParseKind(string text) =>
         Enum.TryParse<SourceKind>(text, ignoreCase: false, out var kind) && Enum.IsDefined(kind) && kind != SourceKind.Conversations
             ? kind
-            : throw new RejectedException(Problem.Invalid, "The kind of a source is Knowledge, Memory, ApplicationDocs or Ideas.");
+            : throw new RejectedException(Problem.Invalid, "The kind of a source is Knowledge, Memory, ApplicationDocs, Ideas or AgentsJournal.");
 
     private static SourceMode ParseMode(string text) =>
         Enum.TryParse<SourceMode>(text, ignoreCase: false, out var mode) && Enum.IsDefined(mode) ? mode : throw new RejectedException(Problem.Invalid, "The mode of a source is ReadOnly or ReadWrite.");

@@ -1,0 +1,3 @@
+# A made-up GitHub token, written as a constant in a unit test of the masker of the agents journal (ADR 0055): it opens nothing. The exact fingerprint of this one finding,
+# not a pattern and not a rule.
+b2e6c9be059fdf9169a172de77c969b40454881a:src/Mnemarr.Core.Test/Notes/NoteWriterFixture.cs:generic-api-key:580

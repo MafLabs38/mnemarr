@@ -174,6 +174,11 @@ public sealed class ConfigurationApplier
         {
             yield return SourceKind.Ideas;
         }
+
+        if (document.AgentsJournal is not null)
+        {
+            yield return SourceKind.AgentsJournal;
+        }
     }
 
     private List<Wanted> WantedSources(ConfigurationDocument document, List<string> errors)
@@ -186,14 +191,8 @@ public sealed class ConfigurationApplier
 
         AddAll(wanted, errors, SourceKind.Knowledge, document.Knowledge, "knowledge");
         AddAll(wanted, errors, SourceKind.ApplicationDocs, document.ApplicationDocs, "applicationDocs");
-        if (document.Ideas is { Count: > 1 })
-        {
-            errors.Add("ideas: there is at most one ideas vault.");
-        }
-        else
-        {
-            AddAll(wanted, errors, SourceKind.Ideas, document.Ideas, "ideas");
-        }
+        AddAll(wanted, errors, SourceKind.Ideas, document.Ideas, "ideas");
+        AddAll(wanted, errors, SourceKind.AgentsJournal, document.AgentsJournal, "agentsJournal");
 
         foreach (var duplicate in wanted.GroupBy(w => w.Name, StringComparer.Ordinal).Where(group => group.Count() > 1))
         {
@@ -207,6 +206,13 @@ public sealed class ConfigurationApplier
     {
         if (entries is null)
         {
+            return;
+        }
+
+        // The limit of a kind is written once, in its rule.
+        if (SourceKinds.Of(kind).Max is { } max && entries.Count > max)
+        {
+            errors.Add($"{section}: there is at most {max} source of this kind.");
             return;
         }
 
@@ -250,6 +256,7 @@ public sealed class ConfigurationApplier
 
         try
         {
+            SourceCatalog.RefuseCheckoutOfPlainFolder(kind, entry.Repository is null ? null : new GitRepository(entry.Repository.Url ?? string.Empty));
             var repository = entry.Repository is null ? null : _catalog.CheckedRepository(new GitRepository(entry.Repository.Url ?? string.Empty, entry.Repository.Branch, entry.Repository.Credential));
             var folder = repository is null ? _catalog.CheckedPath(entry.Path!) : _catalog.CheckedCheckoutFolder(entry.Path!, null, name);
             wanted.Add(new Wanted(kind, SourceCatalog.CheckedName(name!), folder, mode, repository));

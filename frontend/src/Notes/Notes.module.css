@@ -418,6 +418,10 @@
   --kind: var(--accent);
 }
 
+.kindAgentsJournal {
+  --kind: var(--pink);
+}
+
 .badge {
   display: inline-flex;
   align-items: center;

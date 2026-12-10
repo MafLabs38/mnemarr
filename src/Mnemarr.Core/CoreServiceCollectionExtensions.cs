@@ -16,6 +16,7 @@ using Mnemarr.Core.Embeddings;
 using Mnemarr.Core.Git;
 using Mnemarr.Core.Identity;
 using Mnemarr.Core.Indexing;
+using Mnemarr.Core.Journal;
 using Mnemarr.Core.Notes;
 using Mnemarr.Core.Notifications;
 using Mnemarr.Core.Sources;
@@ -63,6 +64,9 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<ISessionStore, SqliteSessionStore>();
         services.AddSingleton<SessionService>();
         services.AddHostedService<AuditRetentionService>();
+        services.AddOptions<JournalOptions>().Bind(configuration.GetSection("Journal")).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JournalOptions>, JournalOptionsValidator>();
+        services.AddHostedService<JournalRetentionService>();
         services.AddOptions<BackupOptions>().Bind(configuration.GetSection("Backup")).ValidateOnStart();
         services.AddSingleton<IValidateOptions<BackupOptions>, BackupOptionsValidator>();
         services.AddSingleton<DatabaseBackup>();

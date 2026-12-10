@@ -72,6 +72,7 @@ public sealed class SourceCatalog
         }
 
         name = CheckedName(name);
+        RefuseCheckoutOfPlainFolder(kind, repository);
         lock (Gate)
         {
             var checkedRepository = CheckedRepository(repository);
@@ -109,6 +110,15 @@ public sealed class SourceCatalog
             Insert(created, "mnemarr");
             _conversationsId = created.Id;
             return created;
+        }
+    }
+
+    /// <summary>A kind that is a plain folder (the journal of the agents) is never a Git checkout: what it holds is deleted by a retention, which a repository would keep.</summary>
+    internal static void RefuseCheckoutOfPlainFolder(SourceKind kind, GitRepository? repository)
+    {
+        if (repository is not null && !SourceKinds.Of(kind).GitCheckout)
+        {
+            throw new RejectedException(Problem.Invalid, "A source of this kind is a plain folder: it is not a Git checkout.");
         }
     }
 
@@ -163,6 +173,7 @@ public sealed class SourceCatalog
         {
             var current = Get(id, scope);
             RefuseIfManaged(current);
+            RefuseCheckoutOfPlainFolder(current.Kind, repository);
             // Before any look at the disk: a caller who may not change the folder must not learn, from the kind of refusal, what is there.
             if (scope.Sources is not null && ChangesIdentity(current, name, path, repository))
             {

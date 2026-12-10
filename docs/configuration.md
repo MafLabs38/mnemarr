@@ -28,6 +28,7 @@ The data folder also holds what the collectors send (there is no setting for it)
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `MNEMARR__JOURNAL__RETENTIONDAYS` | `90` | How long a note of the agents journal is kept after its last write, in days (0 keeps it for ever, at most 3650). A note still being appended to does not expire; an expired note is deleted for good, not moved to a trash (ADR 0055). |
 | `MNEMARR__AUDIT__RETENTIONDAYS` | `90` | How long the audit log keeps its events (1 to 3650). The log is shared by every vertical, so it has its own section. |
 
 See [ADR 0016](adr/0016-accounts-roles-and-service-accounts.md) for what each protects.
@@ -277,7 +278,7 @@ A value that is not valid stops the start, with the name of the setting.
 | `MNEMARR__CONFIG__FILE` | none | A configuration document (YAML) applied at start and again whenever it changes, or after a failure (a folder mounted late). An absolute path. A file that cannot be applied does not stop Mnemarr: `/health/ready` is degraded with the reason. |
 | `MNEMARR__CONFIG__RELOADSECONDS` | `30` | How often the file is looked at again (1 to 86400). |
 
-The same document can be previewed and applied through the API (`PUT /api/v1/config`, `?dryRun=true` to preview; `GET /api/v1/config` exports the current state) or in the interface (Sources). It describes the memory vault (one object), the knowledge vaults and application documentation (lists) and the ideas vault (a list of at most one entry, open for writing unless it says `mode: ReadOnly`), each with an optional `repository` for a Git source; see [deploy/mnemarr.config.example.yaml](../deploy/mnemarr.config.example.yaml) and [ADR 0020](adr/0020-configuration-as-code.md). A section that is absent is left alone; one that is present, even empty, is managed. What a document owns is marked *managed by configuration* and is changed by changing the document. When `MNEMARR__CONFIG__FILE` is set, the file is the one document: `PUT /api/v1/config` only previews (`?dryRun=true`) and refuses to apply (409). Never put a secret in it.
+The same document can be previewed and applied through the API (`PUT /api/v1/config`, `?dryRun=true` to preview; `GET /api/v1/config` exports the current state) or in the interface (Sources). It describes the memory vault (one object), the knowledge vaults and application documentation (lists) the ideas vault and the agents journal (each a list of at most one entry, open for writing unless it says `mode: ReadOnly`), each with an optional `repository` for a Git source, except the agents journal, which is a plain folder and refuses one; see [deploy/mnemarr.config.example.yaml](../deploy/mnemarr.config.example.yaml) and [ADR 0020](adr/0020-configuration-as-code.md). A section that is absent is left alone; one that is present, even empty, is managed. What a document owns is marked *managed by configuration* and is changed by changing the document. When `MNEMARR__CONFIG__FILE` is set, the file is the one document: `PUT /api/v1/config` only previews (`?dryRun=true`) and refuses to apply (409). Never put a secret in it.
 
 ## Service accounts and keys
 

@@ -15,6 +15,7 @@ Mnemarr stores what assistants and people learn, and finds it again by meaning (
 | [Connect Claude to Mnemarr](docs/user/connect-claude.md) | On a computer where you use Claude Code: send its conversations, let Claude search the memory (MCP), and let a new chat resume where the last one stopped (hook) |
 | [Read your courses](docs/user/courses.md) | Your Obsidian vault of courses, read in a browser the way Obsidian shows it: files, outline, backlinks, made for a tablet |
 | [Keep your ideas in the incubator](docs/user/incubator.md) | An ideas vault, one folder per idea with a card and a life cycle, one page to see them all, and tools for your assistants |
+| [Keep a journal of what your agents did](docs/user/agents-journal.md) | A source where a product that acts writes one note per mission, masked on the way in and forgotten after 90 days, read by agents through a key limited to it |
 | [docs/collector.md](docs/collector.md) | The collector: joining a machine, the Windows installer, updates, what it reads |
 | [docs/chat.md](docs/chat.md) | The chat panel of the interface |
 

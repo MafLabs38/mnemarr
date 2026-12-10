@@ -58,3 +58,4 @@ An accepted ADR is never edited to change its decision: a new ADR supersedes it.
 | [0052](0052-the-incubator-keeps-ideas-as-folders-with-a-life-cycle.md) | The incubator keeps ideas as folders with a life cycle | D-72 |
 | [0053](0053-the-courses-are-the-knowledge-vaults-read-in-a-tab-of-their-own.md) | The courses are the knowledge vaults, read in a tab of their own | D-73 |
 | [0054](0054-a-diverged-git-source-is-merged-and-its-conflicts-are-settled-by-the-assistant.md) | A diverged Git source is merged, and its conflicts are settled by the assistant | D-74 |
+| [0055](0055-the-agents-journal-is-a-source-written-by-a-service-account-masked-on-the-way-in-and-forgotten-after-a-retention.md) | The agents journal is a source written by a service account, masked on the way in and forgotten after a retention | D-75 |
