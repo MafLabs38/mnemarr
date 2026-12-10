@@ -3,9 +3,11 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 import ChunkErrorBoundary from 'Components/ChunkErrorBoundary';
 import LoadingIndicator from 'Components/LoadingIndicator';
+import PageContent from 'Components/Page/PageContent';
 import Overview from 'Overview/Overview';
 import RequirePermission from 'Session/RequirePermission';
 import { permissions } from 'Session/session';
+import translate from 'Utilities/String/translate';
 
 import NotFound from './NotFound';
 
@@ -23,11 +25,20 @@ const Settings = lazy(() => import('Settings/Settings'));
 const Sources = lazy(() => import('Sources/Sources'));
 const Status = lazy(() => import('System/Status/Status'));
 
+/** While a page is fetched: the main landmark that the skip link points to is already there. */
+function PageLoading() {
+  return (
+    <PageContent title={translate('Loading')}>
+      <LoadingIndicator />
+    </PageContent>
+  );
+}
+
 export default function AppRoutes() {
   const { pathname } = useLocation();
   return (
     <ChunkErrorBoundary key={pathname}>
-      <Suspense fallback={<LoadingIndicator />}>
+      <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route element={<Overview />} path="/" />
           <Route element={<Navigate replace to="/system/status" />} path="/system" />
