@@ -137,17 +137,27 @@ function server(
 const callsOf = (fetchMock: ReturnType<typeof server>, method: string, url: string) =>
   findCall(fetchMock, ([u, init]) => u === url && (init as RequestInit | undefined)?.method === method);
 
+/** The form that declares a source of a kind: open from the start while the kind has none, and behind "Add a source" once it has some. */
+async function declareForm(kindTitle: string) {
+  const section = await screen.findByRole('region', { name: kindTitle });
+  const add = within(section).queryByRole('button', { name: 'Add a source' });
+  if (add) {
+    await userEvent.click(add);
+  }
+  return within(section).findByRole('form', { name: `Declare a source of ${kindTitle}` });
+}
+
 describe('Sources', () => {
   it('offers the choice of a Git checkout for a vault and not for the agents journal, which is a plain folder', async () => {
     server();
 
     renderWithProviders(<Sources />);
 
-    const knowledge = await screen.findByRole('region', { name: 'Knowledge vaults' });
-    const journal = await screen.findByRole('region', { name: 'Agents journal' });
-    expect(within(knowledge).getByLabelText('Origin')).toBeInTheDocument();
-    expect(within(journal).queryByLabelText('Origin')).not.toBeInTheDocument();
-    expect(within(journal).getByLabelText('Name')).toBeInTheDocument();
+    const knowledge = within(await declareForm('Knowledge vaults'));
+    const journal = within(await declareForm('Agents journal'));
+    expect(knowledge.getByLabelText('Origin')).toBeInTheDocument();
+    expect(journal.queryByLabelText('Origin')).not.toBeInTheDocument();
+    expect(journal.getByLabelText('Name')).toBeInTheDocument();
   });
 
   it('shows each kind of source in its own section, with what each one holds and when it was indexed', async () => {
@@ -264,10 +274,25 @@ describe('Sources', () => {
     });
   });
 
+  it('keeps the form of a kind that has sources behind a button, opens it, and shuts it again without declaring anything', async () => {
+    const fetchMock = server();
+    renderWithProviders(<Sources />);
+    const knowledge = within(await screen.findByRole('region', { name: 'Knowledge vaults' }));
+    expect(knowledge.queryByRole('form')).not.toBeInTheDocument();
+
+    await userEvent.click(knowledge.getByRole('button', { name: 'Add a source' }));
+    expect(knowledge.getByRole('form', { name: 'Declare a source of Knowledge vaults' })).toBeInTheDocument();
+    await userEvent.click(knowledge.getByRole('button', { name: 'Cancel' }));
+
+    expect(knowledge.queryByRole('form')).not.toBeInTheDocument();
+    expect(knowledge.getByRole('button', { name: 'Add a source' })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
+  });
+
   it('lets knowledge vaults and application documentation grow, with a form in each section that has no kind to choose', async () => {
     const fetchMock = server();
     renderWithProviders(<Sources />);
-    const form = await screen.findByRole('form', { name: 'Declare a source of Application documentation' });
+    const form = await declareForm('Application documentation');
     expect(within(form).getByLabelText('Mode')).toHaveValue('ReadOnly');
     expect(within(form).queryByLabelText('Kind')).not.toBeInTheDocument();
 
@@ -284,8 +309,11 @@ describe('Sources', () => {
       mode: 'ReadOnly',
       path: '/config/sources/portarr',
     });
+    // A kind that has no source keeps its form open, emptied; a kind that has some keeps it behind its button.
     await waitFor(() => expect(within(form).getByLabelText('Name')).toHaveValue(''));
-    expect(screen.getByRole('form', { name: 'Declare a source of Knowledge vaults' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Knowledge vaults' })).getByRole('button', { name: 'Add a source' }),
+    ).toBeInTheDocument();
   });
 
   it('changes the folder, the mode or the name of a source, and gives the change up', async () => {
@@ -480,7 +508,7 @@ describe('Sources', () => {
         : undefined,
     );
     renderWithProviders(<Sources />);
-    const form = await screen.findByRole('form', { name: 'Declare a source of Knowledge vaults' });
+    const form = await declareForm('Knowledge vaults');
     expect(await within(form).findByText('A source is a folder inside one of: /config/sources')).toBeInTheDocument();
 
     await userEvent.type(within(form).getByLabelText('Name'), 'docs');
@@ -595,7 +623,7 @@ describe('Sources', () => {
     it('declares a Git source with its address, branch and the name of a credential, and sends no secret', async () => {
       const fetchMock = server();
       renderWithProviders(<Sources />);
-      const declare = await screen.findByRole('form', { name: 'Declare a source of Knowledge vaults' });
+      const declare = await declareForm('Knowledge vaults');
 
       await userEvent.selectOptions(within(declare).getByLabelText('Origin'), 'git');
       await userEvent.type(within(declare).getByLabelText('Name'), 'notes-git');
@@ -618,7 +646,7 @@ describe('Sources', () => {
     it('leaves the branch and the credential out when they are empty, and sends no repository for a folder', async () => {
       const fetchMock = server();
       renderWithProviders(<Sources />);
-      const knowledge = within(await screen.findByRole('form', { name: 'Declare a source of Knowledge vaults' }));
+      const knowledge = within(await declareForm('Knowledge vaults'));
 
       await userEvent.type(knowledge.getByLabelText('Name'), 'plain');
       await userEvent.type(knowledge.getByLabelText('Folder'), '/config/sources/plain');

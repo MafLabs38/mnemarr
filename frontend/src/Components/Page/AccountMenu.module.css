@@ -21,3 +21,8 @@
   color: var(--inkMuted);
   font-size: var(--fontSizeMeta);
 }
+
+/* "Sign out" is one line, however narrow the header. */
+.menu button {
+  white-space: nowrap;
+}

@@ -129,7 +129,7 @@ export default function SourceForm({ kind, source, suggestedName = '', onDone }:
         <Button disabled={mutation.isPending} type="submit">
           {translate(source ? 'Save' : 'Create')}
         </Button>
-        {source && onDone && (
+        {onDone && (
           <Button onClick={onDone} variant="quiet">
             {translate('Cancel')}
           </Button>

@@ -67,7 +67,7 @@ function MachineRow({
         <td data-label={translate('Kind')}>{machine.kind ? translate(kindText[machine.kind]) : ''}</td>
         <td data-label={translate('State')}>
           <StatusLabel kind={look.kind}>{translate(look.text)}</StatusLabel>
-          {machine.error && <p className={styles.error}>{machine.error}</p>}
+          {machine.error && !machine.attention && <p className={styles.error}>{machine.error}</p>}
           <Attention machine={machine} />
         </td>
         <td data-label={translate('LastSeen')}>
@@ -87,43 +87,45 @@ function MachineRow({
               {translate('UpdateAvailableTo', { version: machine.updateTo })}
             </StatusLabel>
           ) : (
-            machine.programDiffers && <StatusLabel kind={kinds.WARNING}>{translate('ProgramDiffers')}</StatusLabel>
+            machine.programDiffers && <StatusLabel kind={kinds.INFO}>{translate('ProgramDiffers')}</StatusLabel>
           )}
           {machine.updateNote && (
             <p className={styles.hint}>{translate('UpdateFailed', { reason: machine.updateNote })}</p>
           )}
         </td>
         <td data-label={translate('Actions')}>
-          {canManage && (
-            <Button
-              aria-expanded={managing}
-              aria-label={translate('ManageMachine', { name: machine.machine })}
-              onClick={() => setManaging(!managing)}
-              variant="quiet"
-            >
-              {translate('Manage')}
-            </Button>
-          )}
-          {canRevoke && (
-            <Button
-              aria-label={translate('RevokeMachine', { name: machine.machine })}
-              disabled={revoke.isPending}
-              onClick={() => revoke.mutate(machine.machine)}
-              variant="danger"
-            >
-              {translate('Revoke')}
-            </Button>
-          )}
-          {canManage && machine.state === 'refused' && (
-            <Button
-              aria-label={translate('RemoveMachine', { name: machine.machine })}
-              disabled={forget.isPending}
-              onClick={() => forget.mutate(machine.machine)}
-              variant="quiet"
-            >
-              {translate('Remove')}
-            </Button>
-          )}
+          <div className={styles.actions}>
+            {canManage && (
+              <Button
+                aria-expanded={managing}
+                aria-label={translate('ManageMachine', { name: machine.machine })}
+                onClick={() => setManaging(!managing)}
+                variant="quiet"
+              >
+                {translate('Manage')}
+              </Button>
+            )}
+            {canRevoke && (
+              <Button
+                aria-label={translate('RevokeMachine', { name: machine.machine })}
+                disabled={revoke.isPending}
+                onClick={() => revoke.mutate(machine.machine)}
+                variant="danger"
+              >
+                {translate('Revoke')}
+              </Button>
+            )}
+            {canManage && machine.state === 'refused' && (
+              <Button
+                aria-label={translate('RemoveMachine', { name: machine.machine })}
+                disabled={forget.isPending}
+                onClick={() => forget.mutate(machine.machine)}
+                variant="quiet"
+              >
+                {translate('Remove')}
+              </Button>
+            )}
+          </div>
         </td>
       </tr>
       {managing && (

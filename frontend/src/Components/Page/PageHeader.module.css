@@ -43,13 +43,6 @@
   clip-path: inset(50%);
 }
 
-/* On a phone the menu is a bar under the header, always there: nothing to fold. */
-@media (width <= 768px) {
-  .menuToggle {
-    display: none;
-  }
-}
-
 .brand {
   display: flex;
   align-items: center;
@@ -70,4 +63,19 @@
   align-items: center;
   gap: 12px;
   margin-left: auto;
+}
+
+/* On a narrow phone the image says the name, and the room goes to the account: the name stays for a screen reader. */
+@media (width <= 520px) {
+  .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .actions {
+    gap: 8px;
+  }
 }

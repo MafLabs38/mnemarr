@@ -38,6 +38,19 @@ public sealed class SystemApiFixture : IAsyncLifetime
     }
 
     [Fact]
+    public async Task should_list_the_readiness_checks_one_by_one_with_a_status_and_no_exception()
+    {
+        var health = await _client.GetFromJsonAsync<JsonElement>("/api/v1/system/health", TestContext.Current.CancellationToken);
+
+        health.EnumerateObject().Select(property => property.Name).Should().BeEquivalentTo("status", "checks");
+        health.GetProperty("status").GetString().Should().BeOneOf("healthy", "degraded", "unhealthy");
+        var checks = health.GetProperty("checks").EnumerateArray().ToList();
+        checks.Select(check => check.GetProperty("name").GetString()).Should().Contain(["data-folder", "database", "sources"]);
+        checks.Should().OnlyContain(check => check.EnumerateObject().Select(property => property.Name).SequenceEqual(new[] { "name", "status", "reason", "description" }));
+        checks.Select(check => check.GetProperty("status").GetString()).Should().OnlyContain(status => status == "healthy" || status == "degraded" || status == "unhealthy");
+    }
+
+    [Fact]
     public async Task should_answer_a_problem_document_for_an_unknown_api_path_instead_of_the_html_shell()
     {
         var response = await _client.GetAsync("/api/v1/nothing-here", TestContext.Current.CancellationToken);

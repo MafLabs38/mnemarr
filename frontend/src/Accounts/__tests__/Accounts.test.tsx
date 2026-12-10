@@ -197,7 +197,11 @@ describe('Accounts', () => {
       vi.fn((url: string) =>
         url === '/api/v1/roles'
           ? rolesAnswer.promise
-          : Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(accounts) }),
+          : Promise.resolve({
+              ok: true,
+              status: 200,
+              json: () => Promise.resolve(url.startsWith('/api/v1/audit') ? [] : accounts),
+            }),
       ),
     );
     renderWithProviders(<Accounts />);

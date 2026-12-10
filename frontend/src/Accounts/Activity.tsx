@@ -4,7 +4,7 @@ import tableStyles from 'Components/Table.module.css';
 import { formatDateTime } from 'Utilities/Date/formatDateTime';
 import translate from 'Utilities/String/translate';
 
-import { useAudit } from './accounts';
+import { shortActor, useAudit } from './accounts';
 
 const AUDIT_LIMIT = 20;
 
@@ -32,7 +32,9 @@ export default function Activity() {
         {data.map((event) => (
           <tr key={event.id}>
             <td data-label={translate('When')}>{formatDateTime(event.at)}</td>
-            <td data-label={translate('Who')}>{event.actor}</td>
+            <td data-label={translate('Who')} title={event.actor}>
+              {shortActor(event.actor)}
+            </td>
             <td data-label={translate('Action')}>{event.action}</td>
             <td data-label={translate('Target')}>{event.target}</td>
           </tr>
