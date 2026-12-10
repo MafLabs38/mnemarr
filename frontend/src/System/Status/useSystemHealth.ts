@@ -17,10 +17,10 @@ export interface SystemHealth {
   checks: HealthCheck[];
 }
 
-export const HEALTH_REFRESH_MS = 30_000;
+const HEALTH_REFRESH_MS = 30_000;
 
-export function useSystemHealth(enabled = true) {
-  return useApiQuery<SystemHealth>('/system/health', { refetchInterval: HEALTH_REFRESH_MS, enabled });
+export function useSystemHealth() {
+  return useApiQuery<SystemHealth>('/system/health', { refetchInterval: HEALTH_REFRESH_MS });
 }
 
 /** How a status is worded and how it looks: never by colour alone (the label carries an icon and the words). */

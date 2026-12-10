@@ -9,8 +9,8 @@ import { shortActor, useAudit } from './accounts';
 const AUDIT_LIMIT = 20;
 
 /** The last things that were done to accounts and keys, and the sign-ins: who, when, to what. */
-export default function Activity() {
-  const { data, isPending, isError } = useAudit(AUDIT_LIMIT);
+export default function Activity({ limit = AUDIT_LIMIT }: Readonly<{ limit?: number }>) {
+  const { data, isPending, isError } = useAudit(limit);
 
   if (isPending) {
     return <LoadingIndicator />;

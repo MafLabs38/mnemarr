@@ -72,6 +72,23 @@ public sealed class SourcesHealthCheckFixture : IDisposable
     }
 
     [Fact]
+    public async Task should_count_a_failed_conversation_source_and_never_name_it()
+    {
+        var catalog = Catalog();
+        catalog.Add("memory", SourceKind.Memory, SourceMode.ReadWrite, _workspace.Folder("m"), SourceScope.All, "root");
+        var conversations = catalog.EnsureConversations();
+        var syncs = new SyncOutcomes();
+        syncs.Failed(conversations.Id, _clock.GetUtcNow(), GitFailure.Unreachable);
+
+        var result = await Check(catalog, syncs: syncs);
+
+        result.Status.Should().Be(HealthStatus.Degraded);
+        result.Data["reason"].Should().Be("source-unreadable");
+        result.Description.Should().Be("The last scan or sync of a source failed: 1 source of conversations.", "the count is said, the source is not named (its name and path are for those who read conversations)");
+        result.Description.Should().NotContain(conversations.Path);
+    }
+
+    [Fact]
     public async Task should_be_healthy_once_the_base_is_there()
     {
         var catalog = Catalog();

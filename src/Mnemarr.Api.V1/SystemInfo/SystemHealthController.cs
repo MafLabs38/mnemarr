@@ -18,7 +18,7 @@ public sealed class SystemHealthController : ControllerBase
         _health = health;
     }
 
-    /// <summary>The readiness checks, one by one, with the reason of each that is not healthy (F-HLT-01). The same checks as <c>/health/ready</c>.</summary>
+    /// <summary>The readiness checks, one by one, with the reason of each that is not healthy (F-HLT-01). Every registered check; each of them carries the tag that <c>/health/ready</c> keeps, so it is the same list.</summary>
     [HttpGet]
     [ProducesResponseType<SystemHealthResource>(StatusCodes.Status200OK)]
     public async Task<SystemHealthResource> Get(CancellationToken cancellationToken) =>

@@ -136,4 +136,28 @@ describe('Overview', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([url]) => /health|sources|collectors|audit/.test(String(url)))).toHaveLength(0);
   });
+
+  it('shows and asks for only what each permission opens: the last events for the audit alone', async () => {
+    const fetchMock = server();
+
+    renderWithProviders(<Overview />, '/', { ...adminSession, permissions: ['audit.read'] });
+
+    expect(await screen.findByText('consolidation (job f5055b5c)')).toBeInTheDocument();
+    const asked = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(asked.some((url) => /\/audit/.test(url))).toBe(true);
+    expect(asked.filter((url) => /health|sources|collectors/.test(url))).toHaveLength(0);
+    expect(screen.queryByText('Everything is working.')).not.toBeInTheDocument();
+    expect(screen.queryByText('2/3')).not.toBeInTheDocument();
+  });
+
+  it('shows the machines for the permission that reads them, and not the notes or the health', async () => {
+    const fetchMock = server();
+
+    renderWithProviders(<Overview />, '/', { ...adminSession, permissions: ['conversations.read'] });
+
+    expect(await screen.findByText('2/3')).toBeInTheDocument();
+    const asked = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(asked.filter((url) => /health|sources|audit/.test(url))).toHaveLength(0);
+    expect(screen.queryByText('150')).not.toBeInTheDocument();
+  });
 });

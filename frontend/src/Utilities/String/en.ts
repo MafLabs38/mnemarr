@@ -119,6 +119,8 @@ const en = {
   PasswordChanged: 'Your password was changed.',
   Prefix: 'Starts with',
   RecentActivity: 'Recent activity',
+  PageLoadFailed: 'This page could not be loaded: the application was probably updated while it was open.',
+  Reload: 'Reload',
   Revoke: 'Revoke',
   RevokeKey: 'Revoke the key {name}',
   Revoked: 'Revoked',

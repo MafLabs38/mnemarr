@@ -42,13 +42,14 @@ public sealed class FrontendCacheFixture : IClassFixture<FrontendFactory>
         using var client = _factory.CreateBrowserClient();
         using var script = new HttpRequestMessage(HttpMethod.Get, "/assets/index-AbC123.js");
         script.Headers.AcceptEncoding.ParseAdd("gzip");
-        using var health = new HttpRequestMessage(HttpMethod.Get, "/health/live");
+        using var health = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/session");
         health.Headers.AcceptEncoding.ParseAdd("gzip");
 
         var compressed = await client.SendAsync(script, Token);
         var plain = await client.SendAsync(health, Token);
 
         compressed.Content.Headers.ContentEncoding.Should().Contain("gzip");
+        plain.Content.Headers.ContentType!.MediaType.Should().Contain("json", "it is a JSON answer of the API that is not compressed");
         plain.Content.Headers.ContentEncoding.Should().BeEmpty();
     }
 

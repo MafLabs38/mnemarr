@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
+import ChunkErrorBoundary from 'Components/ChunkErrorBoundary';
 import LoadingIndicator from 'Components/LoadingIndicator';
 import Overview from 'Overview/Overview';
 import RequirePermission from 'Session/RequirePermission';
@@ -24,101 +25,103 @@ const Status = lazy(() => import('System/Status/Status'));
 
 export default function AppRoutes() {
   return (
-    <Suspense fallback={<LoadingIndicator />}>
-      <Routes>
-        <Route element={<Overview />} path="/" />
-        <Route element={<Navigate replace to="/system/status" />} path="/system" />
-        <Route
-          element={
-            <RequirePermission permission={permissions.systemRead}>
-              <Status />
-            </RequirePermission>
-          }
-          path="/system/status"
-        />
-        <Route
-          element={
-            <RequirePermission permission={permissions.notesRead}>
-              <Notes />
-            </RequirePermission>
-          }
-          path="/notes"
-        />
-        <Route
-          element={
-            <RequirePermission permission={permissions.notesRead}>
-              <Courses />
-            </RequirePermission>
-          }
-          path="/courses"
-        />
-        <Route
-          element={
-            <RequirePermission permission={permissions.notesRead}>
-              <Incubator />
-            </RequirePermission>
-          }
-          path="/incubator"
-        />
-        <Route
-          element={
-            <RequirePermission permission={permissions.notesRead}>
-              <IdeaPage />
-            </RequirePermission>
-          }
-          path="/incubator/:slug"
-        />
-        <Route
-          element={
-            <RequirePermission permission={permissions.settingsManage}>
-              <Settings />
-            </RequirePermission>
-          }
-          path="/settings"
-        />
-        <Route
-          element={
-            <RequirePermission permission={permissions.sourcesManage}>
-              <Sources />
-            </RequirePermission>
-          }
-          path="/sources"
-        />
-        <Route
-          element={
-            <RequirePermission permission={permissions.conversationsRead}>
-              <Machines />
-            </RequirePermission>
-          }
-          path="/machines"
-        />
-        <Route
-          element={
-            <RequirePermission permission={permissions.collectorsManage}>
-              <LinkMachine />
-            </RequirePermission>
-          }
-          path="/link"
-        />
-        <Route element={<MyAccount />} path="/account" />
-        <Route
-          element={
-            <RequirePermission permission={permissions.accountsManage}>
-              <Accounts />
-            </RequirePermission>
-          }
-          path="/accounts"
-        />
-        <Route
-          element={
-            <RequirePermission permission={permissions.accountsManage}>
-              <AccountKeys />
-            </RequirePermission>
-          }
-          path="/accounts/:id/keys"
-        />
-        <Route element={<NotFound />} path="*" />
-      </Routes>
-    </Suspense>
+    <ChunkErrorBoundary>
+      <Suspense fallback={<LoadingIndicator />}>
+        <Routes>
+          <Route element={<Overview />} path="/" />
+          <Route element={<Navigate replace to="/system/status" />} path="/system" />
+          <Route
+            element={
+              <RequirePermission permission={permissions.systemRead}>
+                <Status />
+              </RequirePermission>
+            }
+            path="/system/status"
+          />
+          <Route
+            element={
+              <RequirePermission permission={permissions.notesRead}>
+                <Notes />
+              </RequirePermission>
+            }
+            path="/notes"
+          />
+          <Route
+            element={
+              <RequirePermission permission={permissions.notesRead}>
+                <Courses />
+              </RequirePermission>
+            }
+            path="/courses"
+          />
+          <Route
+            element={
+              <RequirePermission permission={permissions.notesRead}>
+                <Incubator />
+              </RequirePermission>
+            }
+            path="/incubator"
+          />
+          <Route
+            element={
+              <RequirePermission permission={permissions.notesRead}>
+                <IdeaPage />
+              </RequirePermission>
+            }
+            path="/incubator/:slug"
+          />
+          <Route
+            element={
+              <RequirePermission permission={permissions.settingsManage}>
+                <Settings />
+              </RequirePermission>
+            }
+            path="/settings"
+          />
+          <Route
+            element={
+              <RequirePermission permission={permissions.sourcesManage}>
+                <Sources />
+              </RequirePermission>
+            }
+            path="/sources"
+          />
+          <Route
+            element={
+              <RequirePermission permission={permissions.conversationsRead}>
+                <Machines />
+              </RequirePermission>
+            }
+            path="/machines"
+          />
+          <Route
+            element={
+              <RequirePermission permission={permissions.collectorsManage}>
+                <LinkMachine />
+              </RequirePermission>
+            }
+            path="/link"
+          />
+          <Route element={<MyAccount />} path="/account" />
+          <Route
+            element={
+              <RequirePermission permission={permissions.accountsManage}>
+                <Accounts />
+              </RequirePermission>
+            }
+            path="/accounts"
+          />
+          <Route
+            element={
+              <RequirePermission permission={permissions.accountsManage}>
+                <AccountKeys />
+              </RequirePermission>
+            }
+            path="/accounts/:id/keys"
+          />
+          <Route element={<NotFound />} path="*" />
+        </Routes>
+      </Suspense>
+    </ChunkErrorBoundary>
   );
 }

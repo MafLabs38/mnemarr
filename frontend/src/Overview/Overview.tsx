@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
-import { shortActor, useAudit } from 'Accounts/accounts';
+import { useAudit } from 'Accounts/accounts';
+import Activity from 'Accounts/Activity';
 import BrandLogo from 'Components/BrandLogo';
 import Card from 'Components/Card';
 import LoadingIndicator from 'Components/LoadingIndicator';
@@ -8,13 +9,11 @@ import PageContent from 'Components/Page/PageContent';
 import PageContentBody from 'Components/Page/PageContentBody';
 import PageHeading from 'Components/Page/PageHeading';
 import StatusLabel from 'Components/Status/StatusLabel';
-import tableStyles from 'Components/Table.module.css';
 import { useMachines } from 'Machines/machines';
 import { permissions } from 'Session/session';
 import { usePermissions } from 'Session/SessionContext';
 import { useSources } from 'Sources/sources';
 import { healthLook, useSystemHealth } from 'System/Status/useSystemHealth';
-import { formatDateTime } from 'Utilities/Date/formatDateTime';
 import translate from 'Utilities/String/translate';
 
 import styles from './Overview.module.css';
@@ -97,9 +96,10 @@ function MachinesTile() {
 
 /** The checks that are not healthy, with the sentence each wrote: the one place that says what to do something about. */
 function Attention() {
-  const { data } = useSystemHealth();
+  const { data, isError } = useSystemHealth();
   const problems = data?.checks.filter((check) => check.status !== 'healthy') ?? [];
-  if (problems.length === 0) {
+  // After a failed refresh the last answer is kept, and it is not current: the headline already says that the state is unknown
+  if (isError || problems.length === 0) {
     return null;
   }
   return (
@@ -121,34 +121,14 @@ function Attention() {
 
 /** The last things that happened, whoever did them: a person, a machine or an agent. */
 function Recent() {
+  // The same request as the table's own: the card is left out when there is nothing to show
   const { data } = useAudit(RECENT_EVENTS);
   if (!data || data.length === 0) {
     return null;
   }
   return (
     <Card title={translate('RecentActivity')}>
-      <table className={tableStyles.table}>
-        <thead>
-          <tr>
-            <th scope="col">{translate('When')}</th>
-            <th scope="col">{translate('Who')}</th>
-            <th scope="col">{translate('Action')}</th>
-            <th scope="col">{translate('Target')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((event) => (
-            <tr key={event.id}>
-              <td data-label={translate('When')}>{formatDateTime(event.at)}</td>
-              <td data-label={translate('Who')} title={event.actor}>
-                {shortActor(event.actor)}
-              </td>
-              <td data-label={translate('Action')}>{event.action}</td>
-              <td data-label={translate('Target')}>{event.target}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Activity limit={RECENT_EVENTS} />
     </Card>
   );
 }
