@@ -89,6 +89,35 @@ public sealed class SourcesHealthCheckFixture : IDisposable
     }
 
     [Fact]
+    public async Task should_name_a_failed_source_and_count_the_conversation_ones_in_the_same_sentence()
+    {
+        var catalog = Catalog();
+        var memory = catalog.Add("memory", SourceKind.Memory, SourceMode.ReadWrite, _workspace.Folder("m"), SourceScope.All, "root");
+        var conversations = catalog.EnsureConversations();
+        var outcomes = new ScanOutcomes();
+        outcomes.Failed(memory.Id, _clock.GetUtcNow(), ScanOutcome.FolderMissing);
+        outcomes.Failed(conversations.Id, _clock.GetUtcNow(), ScanOutcome.FolderMissing);
+
+        var result = await Check(catalog, outcomes);
+
+        result.Description.Should().Be("The last scan or sync of a source failed: memory, 1 source of conversations.");
+    }
+
+    [Fact]
+    public async Task should_say_a_missing_required_source_and_a_failed_conversation_source_together()
+    {
+        var catalog = Catalog();
+        var conversations = catalog.EnsureConversations();
+        var outcomes = new ScanOutcomes();
+        outcomes.Failed(conversations.Id, _clock.GetUtcNow(), ScanOutcome.FolderMissing);
+
+        var result = await Check(catalog, outcomes);
+
+        result.Data["reason"].Should().Be("source-missing");
+        result.Description.Should().Contain("Memory").And.Contain("1 source of conversations");
+    }
+
+    [Fact]
     public async Task should_be_healthy_once_the_base_is_there()
     {
         var catalog = Catalog();

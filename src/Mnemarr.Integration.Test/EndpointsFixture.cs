@@ -145,8 +145,8 @@ public sealed class EndpointsFixture
         "api/v1/sources/{sourceId:guid}/conflicts",
         "api/v1/sources/{sourceId:guid}/conflicts",
         "api/v1/sources/{sourceId:guid}/files/{**path}",
-            "api/v1/system/health",
-            "api/v1/system/status",
+        "api/v1/system/health",
+        "api/v1/system/status",
         "api/v1/transcription",
         "api/v1/transcription/model",
             "{*path:nonfile}");

@@ -120,6 +120,7 @@ const en = {
   Prefix: 'Starts with',
   RecentActivity: 'Recent activity',
   PageLoadFailed: 'This page could not be loaded: the application was probably updated while it was open.',
+  PageFailed: 'This page could not be shown.',
   Reload: 'Reload',
   Revoke: 'Revoke',
   RevokeKey: 'Revoke the key {name}',

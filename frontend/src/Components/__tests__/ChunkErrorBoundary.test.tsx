@@ -44,11 +44,11 @@ describe('ChunkErrorBoundary', () => {
     );
 
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(sessionStorage.getItem('mnemarr.chunk-reload')).toBe('1');
+    expect(Number(sessionStorage.getItem('mnemarr.chunk-reload'))).toBeGreaterThan(0);
   });
 
   it('says so with a button, and does not loop, when the reload did not help', async () => {
-    sessionStorage.setItem('mnemarr.chunk-reload', '1');
+    sessionStorage.setItem('mnemarr.chunk-reload', String(Date.now()));
 
     render(
       <ChunkErrorBoundary>
@@ -63,6 +63,37 @@ describe('ChunkErrorBoundary', () => {
     expect(sessionStorage.getItem('mnemarr.chunk-reload')).toBeNull();
   });
 
+  it('reloads again for a second update after a while, so that a tab that stays open keeps up', () => {
+    sessionStorage.setItem('mnemarr.chunk-reload', String(Date.now() - 5 * 60_000));
+
+    render(
+      <ChunkErrorBoundary>
+        <Broken error={chunkFailure} />
+      </ChunkErrorBoundary>,
+    );
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries another page again after one failed (the caller keys the boundary on the route)', () => {
+    sessionStorage.setItem('mnemarr.chunk-reload', String(Date.now()));
+    const { rerender } = render(
+      <ChunkErrorBoundary key="/sources">
+        <Broken error={chunkFailure} />
+      </ChunkErrorBoundary>,
+    );
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    rerender(
+      <ChunkErrorBoundary key="/machines">
+        <p>The other page</p>
+      </ChunkErrorBoundary>,
+    );
+
+    expect(screen.getByText('The other page')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('does not reload for an error that is not a page that failed to load', () => {
     render(
       <ChunkErrorBoundary>
@@ -71,6 +102,7 @@ describe('ChunkErrorBoundary', () => {
     );
 
     expect(reload).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be shown');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('updated');
   });
 });

@@ -160,4 +160,37 @@ describe('Overview', () => {
     expect(asked.filter((url) => /health|sources|audit/.test(url))).toHaveLength(0);
     expect(screen.queryByText('150')).not.toBeInTheDocument();
   });
+
+  it('stops listing problems when the health can no longer be read, instead of showing the last answer as current', async () => {
+    let answers = 0;
+    stubApi((_method, path) => {
+      switch (path.split('?')[0]) {
+        case '/auth/session':
+          return { body: adminSession };
+        case '/system/health':
+          answers += 1;
+          return answers === 1
+            ? {
+                body: {
+                  status: 'degraded',
+                  checks: [
+                    { name: 'collectors', status: 'degraded', reason: 'x', description: 'A machine needs you.' },
+                  ],
+                },
+              }
+            : { status: 500 };
+        default:
+          return { body: [] };
+      }
+    });
+
+    renderWithProviders(<Overview />);
+    expect(await screen.findByText('A machine needs you.')).toBeInTheDocument();
+
+    // The tab comes back to the front: the health is asked for again, and the server fails
+    globalThis.dispatchEvent(new Event('visibilitychange'));
+
+    expect(await screen.findByText('Unreachable')).toBeInTheDocument();
+    expect(screen.queryByText('A machine needs you.')).not.toBeInTheDocument();
+  });
 });

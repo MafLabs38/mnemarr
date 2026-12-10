@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 import ChunkErrorBoundary from 'Components/ChunkErrorBoundary';
 import LoadingIndicator from 'Components/LoadingIndicator';
@@ -24,8 +24,9 @@ const Sources = lazy(() => import('Sources/Sources'));
 const Status = lazy(() => import('System/Status/Status'));
 
 export default function AppRoutes() {
+  const { pathname } = useLocation();
   return (
-    <ChunkErrorBoundary>
+    <ChunkErrorBoundary key={pathname}>
       <Suspense fallback={<LoadingIndicator />}>
         <Routes>
           <Route element={<Overview />} path="/" />
