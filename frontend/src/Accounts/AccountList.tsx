@@ -7,6 +7,7 @@ import SelectField from 'Components/Form/SelectField';
 import TextField from 'Components/Form/TextField';
 import LoadingIndicator from 'Components/LoadingIndicator';
 import StatusLabel from 'Components/Status/StatusLabel';
+import tableStyles from 'Components/Table.module.css';
 import { kinds } from 'Helpers/Props/kinds';
 import { useSession } from 'Session/SessionContext';
 import translate from 'Utilities/String/translate';
@@ -131,9 +132,11 @@ function AccountRow({ account, roles, isSelf, onResult }: Readonly<RowProps>) {
   return (
     <>
       <tr>
-        <th scope="row">{account.name}</th>
-        <td>{translate(account.kind === 'User' ? 'User' : 'Service')}</td>
-        <td>
+        <th scope="row" data-label={translate('Name')}>
+          {account.name}
+        </th>
+        <td data-label={translate('Kind')}>{translate(account.kind === 'User' ? 'User' : 'Service')}</td>
+        <td data-label={translate('Role')}>
           <SelectField
             aria-label={translate('RoleOf', { name: account.name })}
             disabled={update.isPending}
@@ -143,12 +146,12 @@ function AccountRow({ account, roles, isSelf, onResult }: Readonly<RowProps>) {
             value={account.role}
           />
         </td>
-        <td>
+        <td data-label={translate('State')}>
           <StatusLabel kind={account.enabled ? kinds.SUCCESS : kinds.DANGER}>
             {translate(account.enabled ? 'Enabled' : 'Disabled')}
           </StatusLabel>
         </td>
-        <td>
+        <td data-label={translate('Actions')}>
           <div className={styles.actions}>
             <Button
               disabled={update.isPending}
@@ -229,7 +232,7 @@ export default function AccountList() {
   return (
     <>
       {error && <Alert>{error.message}</Alert>}
-      <table className={styles.table}>
+      <table className={tableStyles.table}>
         <thead>
           <tr>
             <th scope="col">{translate('Name')}</th>

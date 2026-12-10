@@ -4,6 +4,7 @@ import Alert from 'Components/Alert/Alert';
 import Button from 'Components/Form/Button';
 import LoadingIndicator from 'Components/LoadingIndicator';
 import StatusLabel from 'Components/Status/StatusLabel';
+import tableStyles from 'Components/Table.module.css';
 import { kinds } from 'Helpers/Props/kinds';
 import { permissions } from 'Session/session';
 import { usePermissions } from 'Session/SessionContext';
@@ -60,22 +61,26 @@ function MachineRow({
   return (
     <>
       <tr>
-        <th scope="row">{machine.machine}</th>
-        <td>{machine.kind ? translate(kindText[machine.kind]) : ''}</td>
-        <td>
+        <th scope="row" data-label={translate('Machine')}>
+          {machine.machine}
+        </th>
+        <td data-label={translate('Kind')}>{machine.kind ? translate(kindText[machine.kind]) : ''}</td>
+        <td data-label={translate('State')}>
           <StatusLabel kind={look.kind}>{translate(look.text)}</StatusLabel>
           {machine.error && <p className={styles.error}>{machine.error}</p>}
           <Attention machine={machine} />
         </td>
-        <td>{machine.lastSeen ? formatDateTime(machine.lastSeen) : translate('NeverSeen')}</td>
-        <td>
+        <td data-label={translate('LastSeen')}>
+          {machine.lastSeen ? formatDateTime(machine.lastSeen) : translate('NeverSeen')}
+        </td>
+        <td data-label={translate('ConversationsCount')}>
           {machine.conversations}
           {machine.conversations === 0 && machine.watching && <p className={styles.hint}>{machine.watching}</p>}
           {machine.conversations > 0 && !machine.consolidating && (
             <p className={styles.hint}>{translate('NotConsolidated')}</p>
           )}
         </td>
-        <td>
+        <td data-label={translate('Version')}>
           {machine.version ?? ''}
           {machine.updateTo ? (
             <StatusLabel kind={kinds.WARNING}>
@@ -88,7 +93,7 @@ function MachineRow({
             <p className={styles.hint}>{translate('UpdateFailed', { reason: machine.updateNote })}</p>
           )}
         </td>
-        <td>
+        <td data-label={translate('Actions')}>
           {canManage && (
             <Button
               aria-expanded={managing}
@@ -146,7 +151,7 @@ export default function MachineList() {
     return <p>{translate('NoMachines')}</p>;
   }
   return (
-    <table className={styles.table}>
+    <table className={tableStyles.table}>
       <thead>
         <tr>
           <th scope="col">{translate('Machine')}</th>

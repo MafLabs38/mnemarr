@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import Alert from 'Components/Alert/Alert';
 import Button from 'Components/Form/Button';
+import tableStyles from 'Components/Table.module.css';
 import { formatDateTime } from 'Utilities/Date/formatDateTime';
 import translate from 'Utilities/String/translate';
 
@@ -78,7 +79,7 @@ function SourceRow({ source, kind, onResult, onEdit }: Readonly<RowProps>) {
 
   return (
     <tr>
-      <th scope="row">
+      <th scope="row" data-label={translate('Name')}>
         {source.name}
         {source.managed && (
           <span className={styles.managed}>
@@ -87,11 +88,13 @@ function SourceRow({ source, kind, onResult, onEdit }: Readonly<RowProps>) {
         )}
         {origin && <span className={styles.managed}>{origin}</span>}
       </th>
-      <td>{translate(source.mode)}</td>
-      <td className={styles.path}>{source.path}</td>
-      <td>{source.notes}</td>
-      <td>{source.chunks}</td>
-      <td>
+      <td data-label={translate('Mode')}>{translate(source.mode)}</td>
+      <td className={styles.path} data-label={translate('Folder')}>
+        {source.path}
+      </td>
+      <td data-label={translate('Notes')}>{source.notes}</td>
+      <td data-label={translate('Chunks')}>{source.chunks}</td>
+      <td data-label={translate('LastIndexed')}>
         {source.lastIndexedAt ? formatDateTime(source.lastIndexedAt) : translate('NeverIndexed')}
         {source.lastError && (
           <p className={styles.scanFailed} role="alert">
@@ -103,7 +106,7 @@ function SourceRow({ source, kind, onResult, onEdit }: Readonly<RowProps>) {
         )}
         <SyncStatus source={source} />
       </td>
-      <td>
+      <td data-label={translate('Actions')}>
         <div className={styles.actions}>
           {source.repository && (
             <Button
@@ -162,7 +165,7 @@ export default function SourceList({
   return (
     <>
       {error && <Alert>{error.message}</Alert>}
-      <table className={styles.table}>
+      <table className={tableStyles.table}>
         <thead>
           <tr>
             <th scope="col">{translate('Name')}</th>

@@ -35,4 +35,28 @@ public sealed class FrontendCacheFixture : IClassFixture<FrontendFactory>
         response.Headers.CacheControl!.MaxAge.Should().Be(TimeSpan.FromDays(365));
         response.Headers.CacheControl.ToString().Should().Contain("immutable");
     }
+
+    [Fact]
+    public async Task should_compress_a_script_for_a_browser_that_accepts_it_and_never_an_answer_of_the_api()
+    {
+        using var client = _factory.CreateBrowserClient();
+        using var script = new HttpRequestMessage(HttpMethod.Get, "/assets/index-AbC123.js");
+        script.Headers.AcceptEncoding.ParseAdd("gzip");
+        using var health = new HttpRequestMessage(HttpMethod.Get, "/health/live");
+        health.Headers.AcceptEncoding.ParseAdd("gzip");
+
+        var compressed = await client.SendAsync(script, Token);
+        var plain = await client.SendAsync(health, Token);
+
+        compressed.Content.Headers.ContentEncoding.Should().Contain("gzip");
+        plain.Content.Headers.ContentEncoding.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task should_let_the_browser_keep_the_icon_of_the_page_for_a_day()
+    {
+        var response = await _factory.CreateBrowserClient().GetAsync("/favicon.png", Token);
+
+        response.Headers.CacheControl!.MaxAge.Should().Be(TimeSpan.FromDays(1));
+    }
 }

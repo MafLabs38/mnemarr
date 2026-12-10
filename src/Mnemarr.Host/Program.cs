@@ -23,6 +23,7 @@ builder.Services.AddMnemarrHealthChecks();
 builder.Services.AddMnemarrSecurity();
 builder.Services.AddMnemarrMcpOAuth();
 builder.Services.AddMnemarrApiV1();
+builder.Services.AddMnemarrFrontendCompression();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ClientErrorExceptionHandler>();
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
