@@ -30,6 +30,10 @@ describe('AppRoutes', () => {
 
     renderWithProviders(<AppRoutes />, '/sources');
 
+    // While the page is fetched, the landmark that the skip link points to is already there
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
     expect(await screen.findByRole('heading', { level: 1, name: 'Sources' })).toBeInTheDocument();
+    expect(screen.getAllByRole('main')).toHaveLength(1);
   });
 });
