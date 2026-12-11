@@ -2,6 +2,7 @@ import Alert from 'Components/Alert/Alert';
 import Card from 'Components/Card';
 import DescriptionList from 'Components/DescriptionList/DescriptionList';
 import LoadingIndicator from 'Components/LoadingIndicator';
+import { formatDateTime } from 'Utilities/Date/formatDateTime';
 import { formatUptime } from 'Utilities/Date/formatUptime';
 import translate from 'Utilities/String/translate';
 
@@ -20,7 +21,7 @@ export default function About() {
           items={[
             { title: translate('Version'), data: data.version, mono: true },
             { title: translate('Runtime'), data: data.runtimeVersion, mono: true },
-            { title: translate('Started'), data: new Date(data.startedAt).toLocaleString(), mono: true },
+            { title: translate('Started'), data: formatDateTime(data.startedAt), mono: true },
             { title: translate('Uptime'), data: formatUptime(data.uptimeSeconds), mono: true },
           ]}
         />

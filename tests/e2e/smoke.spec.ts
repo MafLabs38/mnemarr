@@ -30,6 +30,26 @@ async function breakStatusEndpoint(page: Page) {
   await page.route('**/api/v1/system/status', (route) => route.fulfill({ status: 503 }));
 }
 
+/** The form that declares a Knowledge source: behind the "Add a source" button when the kind already has one. */
+async function openKnowledgeForm(page: Page) {
+  const form = page.getByRole('form', { name: 'Declare a source of Knowledge vaults' });
+  const add = page.getByRole('region', { name: 'Knowledge vaults' }).getByRole('button', { name: 'Add a source' });
+  // The list of sources is read first: the card shows one or the other
+  await expect(form.or(add)).toBeVisible();
+  if (await add.isVisible()) {
+    await add.click();
+  }
+  return form;
+}
+
+/** The health endpoint answers 503: the Overview then says that Mnemarr is unreachable. */
+async function breakHealthEndpoint(page: Page) {
+  await page.route('**/api/v1/system/health', (route) => route.fulfill({ status: 503 }));
+}
+
+/** The one-word state at the top of the Overview, from the health of the checks (whichever it is on a fresh install). */
+const OVERVIEW_STATE = /^(Healthy|Degraded|Unhealthy)$/;
+
 test.describe('smoke @smoke', () => {
   test('the application is alive and ready', { tag: '@browserless' }, async ({ request }) => {
     expect((await request.get('/health/live')).status()).toBe(200);
@@ -112,12 +132,11 @@ test.describe('smoke @smoke', () => {
     await expect(badge.locator('img')).toBeVisible();
   });
 
-  test('the overview says the API is reachable', async ({ page }) => {
+  test('the overview says how Mnemarr is, from the health of its checks', async ({ page }) => {
     await signIn(page);
 
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
-    await expect(page.getByText('API reachable')).toBeVisible();
-    await expect(page.getByText('Nothing to remember yet.')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: OVERVIEW_STATE })).toBeVisible();
   });
 
   test('the menu leads to the system status, which shows real values', async ({ page }) => {
@@ -164,7 +183,7 @@ test.describe('smoke @smoke', () => {
     page.on('pageerror', (error) => problems.push(error.message));
 
     await signIn(page);
-    await expect(page.getByText('API reachable')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: OVERVIEW_STATE })).toBeVisible();
     await page.goto('/system/status');
     await expect(page.getByRole('region', { name: 'About' }).getByText('Version')).toBeVisible();
 
@@ -173,10 +192,10 @@ test.describe('smoke @smoke', () => {
 
   test('the overview has no accessibility violation, online or unreachable', async ({ page }) => {
     await signIn(page);
-    await expect(page.getByText('API reachable')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: OVERVIEW_STATE })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-    await breakStatusEndpoint(page);
+    await breakHealthEndpoint(page);
     await page.reload();
     await expect(page.getByText('Unreachable')).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -260,6 +279,8 @@ test.describe('smoke @smoke', () => {
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await form.getByRole('button', { name: 'Create' }).click();
     await page.getByRole('link', { name: `Keys of ${service}` }).click();
+    // The page loads on demand: it is analysed once it is there
+    await expect(page.getByRole('heading', { level: 1, name: `Keys of ${service}` })).toBeVisible();
 
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.getByLabel('Name of the key').fill('laptop');
@@ -300,7 +321,7 @@ test.describe('smoke @smoke', () => {
     await expect(
       page.getByRole('region', { name: 'Memory vault' }).getByText(/required, and there can be only one/),
     ).toBeVisible();
-    const form = page.getByRole('form', { name: 'Declare a source of Knowledge vaults' });
+    const form = await openKnowledgeForm(page);
     await expect(form.getByText('A source is a folder inside one of: /notes, /config/sources, /work')).toBeVisible();
     await form.getByLabel('Name').fill(name);
     await form.getByLabel('Folder', { exact: true }).fill('/notes/demo');
@@ -402,7 +423,7 @@ test.describe('smoke @smoke', () => {
   }) => {
     const name = unique('git');
     await signIn(page, '/sources');
-    const form = page.getByRole('form', { name: 'Declare a source of Knowledge vaults' });
+    const form = await openKnowledgeForm(page);
     await form.getByLabel('Name').fill(name);
     await form.getByLabel('Origin').selectOption('git');
     await form.getByLabel('Folder to clone into').fill(`/config/sources/${name}`);

@@ -14,10 +14,15 @@ const store = createPersistedStore<ShellState>('mnemarr.shell', { menuFolded: nu
     typeof (saved as Partial<ShellState> | null)?.menuFolded === 'boolean' ? (saved as ShellState).menuFolded : null,
 }));
 
-/** Whether the main menu is folded away (it is a bar on a phone, which this does not change), and the way to fold it or open it. */
+/** Whether the main menu is folded away (from the start on a phone and on a tablet held upright), and the way to fold it or open it. */
 export function useMenuFolded(): { folded: boolean; toggle: () => void } {
   const { menuFolded } = store.use();
   const narrow = useNarrowerThan(DRAWER_BELOW);
   const folded = menuFolded ?? narrow;
   return { folded, toggle: () => store.set({ menuFolded: !folded }) };
+}
+
+/** Back to what the width of the window decides (folded on a phone): the menu that was opened to go to a page is shut again once the page is there. */
+export function foldMenuAgain() {
+  store.set({ menuFolded: null });
 }

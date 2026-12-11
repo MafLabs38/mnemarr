@@ -19,7 +19,7 @@ Decision D-18: Mnemarr's interface is minimal: it configures and watches the bra
 
 | Entry | Content | State |
 |---|---|---|
-| Overview | The home page: is Mnemarr online, and the state of the memory | built |
+| Overview | The home page: the health of Mnemarr in one sentence, what the memory holds (notes, machines), what needs a person, the last events | built |
 | Notes | The notes reader: the notes a person may read, rendered (D-37) | built |
 | Sources | The Git repositories Mnemarr reads and writes | soon |
 | Agents | The collector agents and their credentials | soon |
@@ -32,7 +32,7 @@ An entry whose page is not built is **shown, marked "Soon", and is not a link** 
 
 - The logo is a **profile of Mnemosyne, the Greek goddess of memory, whose brain is a circuit board** (the name of the product comes from her), supplied by the maintainer: `frontend/public/logo.png` for the header and the home page, `frontend/public/favicon.png` for the browser tab. The background was removed with the light areas of the drawing kept (the folds of the tunic), the images carry no metadata, and its colors are fixed (the brand), not tokens.
 - It is **decorative** (`alt=""`): the product name is always next to it.
-- Playfulness is for the home page and empty states ("Nothing to remember yet."), never for errors or alerts, as in Portarr.
+- Playfulness is for the home page and the empty states, never for errors or alerts, as in Portarr.
 
 ### 2.3 Components specific to Mnemarr
 
@@ -43,7 +43,9 @@ An entry whose page is not built is **shown, marked "Soon", and is not a link** 
 | Menu entry marked "Soon" | A page that is not built yet | Not a link; the word "Soon" stays for assistive technology on small screens |
 | Skip link | First stop of the keyboard, to the content | Visible only when focused |
 
-The "online" state of the Overview is the API answering ("API reachable"). It becomes the health of Mnemarr's checks when the health resource of F-HLT-01 exists.
+The state of the Overview is the health of Mnemarr's checks (`GET /api/v1/system/health`, F-HLT-01), and what is not healthy is listed with the sentence of its check; the System page lists every check. Each part of the Overview (notes, machines, health, last events) is there only for the roles that may read what it shows.
+
+On a phone and on a tablet held upright the menu is folded under the button of the header, and shuts again once a page is chosen; a list is a card per row, with a label in front of each value.
 
 Breakpoints are the literal `768px` in the CSS modules for now. Portarr declares them as `@custom-media`; Mnemarr adds that when PostCSS joins the build, and until then a single literal is easier to find than a second mechanism.
 

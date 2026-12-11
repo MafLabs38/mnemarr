@@ -488,6 +488,7 @@ public sealed class FrontendFactory : MnemarrFactoryBase
         Directory.CreateDirectory(Path.Combine(_webRoot, "assets"));
         File.WriteAllText(Path.Combine(_webRoot, "index.html"), "<!doctype html><title>Mnemarr</title>");
         File.WriteAllText(Path.Combine(_webRoot, "assets", "index-AbC123.js"), "console.log(1)");
+        File.WriteAllText(Path.Combine(_webRoot, "favicon.png"), "icon");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

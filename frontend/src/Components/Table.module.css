@@ -1,0 +1,63 @@
+/* The table of a list (sources, machines, accounts, keys, activity): one look everywhere. On a narrow screen each row becomes a small card, a label in front of each value. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fontSizeBody);
+}
+
+.table th,
+.table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table thead th {
+  color: var(--inkMuted);
+  font-size: var(--fontSizeMeta);
+}
+
+@media (width <= 768px) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+  }
+
+  /* The headings are still read by a screen reader: they are only taken out of the picture. */
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tr {
+    padding: 6px 0;
+    border-bottom: var(--borderWidth) solid var(--hairline);
+  }
+
+  .table th,
+  .table td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 4px 10px;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .table th[data-label]::before,
+  .table td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 7rem;
+    color: var(--inkMuted);
+    font-size: var(--fontSizeMeta);
+    font-weight: 700;
+  }
+}
