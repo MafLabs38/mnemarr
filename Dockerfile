@@ -42,7 +42,7 @@ RUN dotnet publish src/Mnemarr.Host/Mnemarr.Host.csproj -c Release --no-restore 
     && mkdir /config
 
 # Chiseled image: no shell, no package manager, non-root user by default.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:bcdfe6b8e923ad3d05f01dfa805ab97c99d742823ce030856002a6db38122712
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:2721816bf06e13da5a162a9e3ee759ae475697f75730e25cca647976034896e0
 WORKDIR /app
 COPY --from=backend /app ./
 COPY --from=frontend /build/_output/UI ./wwwroot
