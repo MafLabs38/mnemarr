@@ -12,7 +12,7 @@ The **Courses** tab of the menu is your course vault, read the way Obsidian show
 
 - **A bar that stays in view** with a **Files** button (left) and an **Outline** button (right): each opens or closes its panel, as in an editor. A button at the left of the header folds the main menu too.
 - **At the left, the files** of the vault as folders and notes; a filter above them, and a search over the courses only (by words and by meaning).
-- **In the middle, the note**: wikilinks (with their aliases), foldable callouts, tables, task lists, Mermaid diagrams and images, with the width the note asks for (`![[schema.png|700]]`).
+- **In the middle, the note**: wikilinks (with their aliases), foldable callouts, tables, task lists, Mermaid diagrams, mathematical formulas (`$x^2$` in a line, `$$ ... $$` as a block, as in Obsidian) and images, with the width the note asks for (`![[schema.png|700]]`).
 - **At the right, the outline** of the note (a click leads to the heading) **and the notes that link to it.**
 - A link to another note stays in the Courses tab.
 
@@ -30,6 +30,6 @@ The **Courses** tab of the menu is your course vault, read the way Obsidian show
 
 ## What it does not do
 
-- It does not draw formulas, the graph view or canvases of Obsidian.
+- It does not draw the graph view or the canvases of Obsidian.
 - It does not replace Obsidian for writing: your vault stays a plain Git repository that Obsidian and its Git plugin open as before.
 - Courses are found by meaning like any note, but they are never summarised into the memory.

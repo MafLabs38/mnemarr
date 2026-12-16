@@ -760,3 +760,28 @@
     padding-block: 3px;
   }
 }
+
+/* A formula drawn by KaTeX (its own stylesheet is fetched with it). A wide formula scrolls inside its block instead of widening the page. */
+.math {
+  white-space: normal;
+}
+
+.mathDisplay {
+  display: block;
+  margin: 12px 0;
+  overflow: auto hidden;
+}
+
+.mathSource,
+.mathError {
+  font-family: var(--monoSpaceFontFamily);
+}
+
+.mathError {
+  color: var(--dangerColor);
+}
+
+/* Until KaTeX has drawn it (or when it cannot), the text of the formula is shown instead. */
+.undrawn {
+  display: none;
+}
