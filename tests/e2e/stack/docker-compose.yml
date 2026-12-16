@@ -95,6 +95,7 @@ configs:
     content: the linux program of the end-to-end stack
   admin_password:
     content: e2e-admin-password
+  # Compose reads a dollar as the start of a variable: each one is written twice, so the note holds one.
   demo_note:
     content: |
       # Docker
@@ -102,6 +103,10 @@ configs:
       ## Images
 
       An image is made of read-only layers: a layer for each instruction of the build.
+
+      A layer costs $$5 or $$10 of disk, and the size of $$n$$ layers is bounded by
+
+      $$$$\det(A) = ad - bc$$$$
 
       > [!tip] Related
       > The choice that was made is in [[decision]]. #infra

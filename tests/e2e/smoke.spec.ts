@@ -969,6 +969,11 @@ test.describe('smoke @smoke', () => {
     await expect(diagram).toBeVisible();
     expect(await diagram.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     expect(await diagram.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    // A formula is drawn by KaTeX under the same policy, with its fonts, in the sentence and as a block; a price with dollars stays text.
+    const article = page.getByRole('article');
+    await expect(article.locator('.katex-display')).toHaveCount(1);
+    await expect(article.locator('.katex').first()).toBeVisible();
+    await expect(article.getByText('costs $5 or $10 of disk')).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
     await page.getByRole('article').getByRole('link', { name: 'decision', exact: true }).click();
