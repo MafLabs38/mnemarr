@@ -80,6 +80,28 @@ describe('the formulas of a note', () => {
     expect(container.querySelector('annotation')?.textContent).toBe('x');
   });
 
+  it('refuses a formula that starts with a space or is followed by a digit, and a span that holds other Markdown keeps it', async () => {
+    const { container } = show(
+      'A $ x$ b and $y$5 here.',
+      '',
+      'It costs $5 for **Pro** or `code` and $10 later, with $z$ after.',
+    );
+
+    await waitFor(() => expect(container.querySelectorAll('.katex')).toHaveLength(1));
+    expect(container.querySelector('annotation')?.textContent).toBe('z');
+    expect(container).toHaveTextContent('A $ x$ b and $y$5 here.');
+    expect(container.querySelector('strong')).toHaveTextContent('Pro');
+    expect(container.querySelector('p:last-of-type code')).toHaveTextContent('code');
+    expect(container).toHaveTextContent('It costs $5 for Pro or code and $10 later, with');
+  });
+
+  it('shows as written a formula whose macros expand without end', async () => {
+    const { container } = show(String.raw`$\def\a{\a\a}\a$ and $y$`);
+
+    expect(await screen.findByTitle(/expansions/iu)).toBeInTheDocument();
+    await waitFor(() => expect(container.querySelectorAll('.katex')).toHaveLength(1));
+  });
+
   it('leaves a dollar sign in code as it is', () => {
     const { container } = show('Use `$x$` here.', '', '```bash', 'echo $HOME and $PATH', '```');
 

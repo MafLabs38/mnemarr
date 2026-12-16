@@ -51,12 +51,10 @@ function NoteCode({ className, children }: Readonly<{ className?: string; childr
     return <MermaidDiagram source={String(children).replace(/\n$/, '')} />;
   }
   if (isMath(className)) {
-    return (
-      <MathFormula
-        display={className?.includes('math-display') === true}
-        source={String(children).replace(/\n$/, '')}
-      />
-    );
+    const display = className?.includes('math-display') === true;
+    const source = String(children).replace(/\n$/, '');
+    // Another formula in the same place starts again undrawn, rather than showing the one before.
+    return <MathFormula key={`${display}${source}`} display={display} source={source} />;
   }
   return <code className={className}>{children}</code>;
 }

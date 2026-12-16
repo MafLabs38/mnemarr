@@ -34,27 +34,55 @@ function isFormula(source: string, node: PlacedNode): boolean {
  * they were written as. And a `$$...$$` written inside a paragraph (on one line, right after a sentence) is a block in Obsidian, as it is
  * when it has lines of its own: it is marked as one. Run it after `remark-math`.
  */
-export default function remarkMathRules() {
+export default function remarkMathRules(this: { parse(text: string): PlacedNode }) {
+  const parse = (text: string) => this.parse(text);
   return (tree: PlacedNode, file: { value?: unknown }) => {
     const source = typeof file.value === 'string' ? file.value : '';
-    visit(tree, source);
+    visit(tree, source, parse);
   };
 }
 
-function visit(node: PlacedNode, source: string) {
-  node.children?.forEach((child: PlacedNode, index) => {
-    if (child.type === 'inlineMath') {
-      const start = child.position?.start.offset ?? 0;
-      const end = child.position?.end.offset ?? 0;
-      if (isFormula(source, child)) {
-        markBlock(child, source.startsWith('$$', start));
-      } else {
-        (node.children as MarkdownNode[])[index] = { type: 'text', value: source.slice(start, end) };
-      }
+function visit(node: PlacedNode, source: string, parse: (text: string) => PlacedNode) {
+  if (node.children === undefined) {
+    return;
+  }
+  const children: PlacedNode[] = [];
+  for (const child of node.children as PlacedNode[]) {
+    if (child.type !== 'inlineMath') {
+      visit(child, source, parse);
+      children.push(child);
+    } else if (isFormula(source, child)) {
+      markBlock(child, source.startsWith('$$', child.position?.start.offset ?? 0));
+      children.push(child);
     } else {
-      visit(child, source);
+      children.push(
+        ...refused(source.slice(child.position?.start.offset ?? 0, child.position?.end.offset ?? 0), parse),
+      );
     }
-  });
+  }
+  node.children = children;
+}
+
+/**
+ * What a refused `$...$` becomes: its two dollars as text, and what lies between them read again as Markdown, because `remark-math` swallowed
+ * it (the bold, the link or the code between two prices must stay what it is).
+ */
+function refused(written: string, parse: (text: string) => PlacedNode): PlacedNode[] {
+  const inside = written.slice(1, -1);
+  const paragraphs = (parse(inside).children ?? []) as PlacedNode[];
+  const paragraph = paragraphs.length === 1 ? paragraphs[0] : undefined;
+  if (paragraph?.type !== 'paragraph') {
+    return [{ type: 'text', value: written }];
+  }
+  visit(paragraph, inside, parse);
+  // Reading it again as a paragraph drops the spaces at its two ends, and the rule refused the formula for them.
+  const before = inside.slice(0, inside.length - inside.trimStart().length);
+  const after = inside.slice(inside.trimEnd().length);
+  return [
+    { type: 'text', value: `$${before}` },
+    ...(paragraph.children as PlacedNode[]),
+    { type: 'text', value: `${after}$` },
+  ];
 }
 
 /** What the component reads: the class `math-display` makes the formula a block. */
