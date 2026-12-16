@@ -32,7 +32,8 @@ function isFormula(source: string, node: PlacedNode): boolean {
 /**
  * Gives back to the text what `remark-math` took for a formula but Obsidian would not: the `$...$` that break its rule become the words
  * they were written as. And a `$$...$$` written inside a paragraph (on one line, right after a sentence) is a block in Obsidian, as it is
- * when it has lines of its own: it is marked as one. Run it after `remark-math`.
+ * when it has lines of its own: it is marked as one. Run it after `remark-math`, as a plugin
+ * of the processor: it reads a refused span again with the parser of that processor, which is the one that knows the formulas and the tables.
  */
 export default function remarkMathRules(this: { parse(text: string): PlacedNode }) {
   const parse = (text: string) => this.parse(text);

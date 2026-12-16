@@ -30,6 +30,6 @@ The **Courses** tab of the menu is your course vault, read the way Obsidian show
 
 ## What it does not do
 
-- It does not draw formulas, the graph view or canvases of Obsidian.
+- It does not draw the graph view or the canvases of Obsidian.
 - It does not replace Obsidian for writing: your vault stays a plain Git repository that Obsidian and its Git plugin open as before.
 - Courses are found by meaning like any note, but they are never summarised into the memory.

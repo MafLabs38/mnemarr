@@ -102,6 +102,16 @@ describe('the formulas of a note', () => {
     await waitFor(() => expect(container.querySelectorAll('.katex')).toHaveLength(1));
   });
 
+  it('does not show the formula that was in a place while another one is drawn there', async () => {
+    const { container, rerender } = show('First $a$ here.');
+    await waitFor(() => expect(container.querySelectorAll('.katex')).toHaveLength(1));
+
+    rerender(<NoteMarkdown note={noteWith('First $b$ here.')} />);
+
+    expect(container.querySelectorAll('.katex')).toHaveLength(0);
+    await waitFor(() => expect(container.querySelector('annotation')?.textContent).toBe('b'));
+  });
+
   it('leaves a dollar sign in code as it is', () => {
     const { container } = show('Use `$x$` here.', '', '```bash', 'echo $HOME and $PATH', '```');
 
