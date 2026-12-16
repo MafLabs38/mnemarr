@@ -72,6 +72,14 @@ export function useApiKeys(accountId: string) {
   return useApiQuery<ApiKeyItem[]>(`/accounts/${accountId}/keys`);
 }
 
+/**
+ * Who did it, for a person to read: an agent acts through a job whose identifier is a long GUID, so it is cut to its first eight characters here
+ * (the whole actor stays in the title of the cell).
+ */
+export function shortActor(actor: string): string {
+  return actor.replace(/\(via job:([0-9a-f]{8})[0-9a-f-]*\)/i, '(job $1)');
+}
+
 export function useAudit(limit: number) {
   return useApiQuery<AuditItem[]>(`/audit?limit=${limit}`);
 }

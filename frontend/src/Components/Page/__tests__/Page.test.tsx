@@ -81,6 +81,17 @@ describe('Page', () => {
       expect(screen.getByRole('button', { name: 'Hide the menu' })).toHaveAttribute('aria-expanded', 'true');
       expect(JSON.parse(localStorage.getItem('mnemarr.shell') ?? '{}')).toEqual({ menuFolded: false });
     });
+
+    it('shuts the menu that was opened to go somewhere once the page is chosen, and forgets that it was opened', async () => {
+      narrowWindow();
+      renderPage();
+      await userEvent.click(screen.getByRole('button', { name: 'Show the menu' }));
+
+      await userEvent.click(screen.getByRole('link', { name: 'System' }));
+
+      expect(screen.getByRole('button', { name: 'Show the menu' })).toHaveAttribute('aria-expanded', 'false');
+      expect(JSON.parse(localStorage.getItem('mnemarr.shell') ?? '{}')).toEqual({ menuFolded: null });
+    });
   });
 
   it('brings back to the overview from the product name', () => {

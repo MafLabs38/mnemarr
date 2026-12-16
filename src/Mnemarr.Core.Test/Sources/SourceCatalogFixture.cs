@@ -33,6 +33,22 @@ public sealed class SourceCatalogFixture : IDisposable
     }
 
     [Fact]
+    public void should_refuse_to_make_the_journal_of_the_agents_a_git_checkout_whether_it_is_declared_or_changed()
+    {
+        var catalog = GitCatalog();
+        var folder = _workspace.Folder("journal");
+        var repository = new GitRepository("https://github.example/org/journal", "main", "github");
+
+        var declare = () => catalog.Add("journal", SourceKind.AgentsJournal, SourceMode.ReadWrite, folder, SourceScope.All, "root", repository);
+        var journal = catalog.Add("journal", SourceKind.AgentsJournal, SourceMode.ReadWrite, folder, SourceScope.All, "root");
+        var change = () => catalog.Update(journal.Id, "journal", SourceMode.ReadWrite, folder, SourceScope.All, "root", repository);
+
+        declare.Should().Throw<RejectedException>().Which.Problem.Should().Be(Problem.Invalid);
+        change.Should().Throw<RejectedException>().Which.Problem.Should().Be(Problem.Invalid);
+        _store.Get(journal.Id)!.Repository.Should().BeNull();
+    }
+
+    [Fact]
     public void should_declare_a_git_source_in_a_folder_that_does_not_exist_yet_and_keep_the_repository_in_its_normal_form()
     {
         var folder = Path.Combine(_workspace.SourcesFolder, "notes");

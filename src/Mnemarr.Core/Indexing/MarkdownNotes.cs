@@ -81,6 +81,10 @@ public static class MarkdownNotes
     private const int MaxInner = (2 * MaxLength) + 10;
     internal static readonly string[] MarkdownExtensions = [".md", ".markdown"];
 
+    /// <summary>A note is a visible Markdown file inside a source, as everywhere (ADR 0023 §2): plain names, none hidden, with a Markdown extension. The path is relative and uses <c>/</c>.</summary>
+    public static bool IsNote(string path) =>
+        MarkdownExtensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) && path.Split('/').All(part => part.Length > 0 && !part.StartsWith('.'));
+
     public static NoteMeta Parse(string markdown)
     {
         var text = markdown.TrimStart('\uFEFF');

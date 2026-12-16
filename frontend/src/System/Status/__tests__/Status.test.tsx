@@ -1,7 +1,9 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 
 import {
+  healthyHealth,
   renderWithProviders,
+  rowOf,
   status,
   stubNetworkError,
   stubPending,
@@ -19,7 +21,8 @@ describe('Status', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Status' })).toBeInTheDocument();
     expect(screen.getByText('System')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(screen.getAllByRole('status')).toHaveLength(2);
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('Loading…');
   });
 
   it('shows the version, the runtime, a valid start time and the uptime once loaded', async () => {
@@ -51,9 +54,7 @@ describe('Status', () => {
 
     renderWithProviders(<Status />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not read the system status: The server answered 503.',
-    );
+    expect(await screen.findByText('Could not read the system status: The server answered 503.')).toBeInTheDocument();
   });
 
   it('shows an error when the network fails', async () => {
@@ -61,7 +62,7 @@ describe('Status', () => {
 
     renderWithProviders(<Status />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch');
+    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('Failed to fetch');
   });
 
   it('refreshes by itself, so the uptime keeps moving', async () => {
@@ -71,15 +72,19 @@ describe('Status', () => {
       renderWithProviders(<Status />);
       expect(await screen.findByText('2h 10m')).toBeInTheDocument();
 
-      fetchMock.mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve({ ...status, uptimeSeconds: 7860 }),
-      });
+      const callsBefore = fetchMock.mock.calls.length;
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            Promise.resolve(url.endsWith('/system/health') ? healthyHealth : { ...status, uptimeSeconds: 7860 }),
+        }),
+      );
       await act(() => vi.advanceTimersByTimeAsync(STATUS_REFRESH_MS));
 
       expect(await screen.findByText('2h 11m')).toBeInTheDocument();
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBefore);
     } finally {
       vi.useRealTimers();
     }
@@ -93,7 +98,41 @@ describe('Status', () => {
     stubNetworkError('Failed to fetch');
     await client.refetchQueries();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch');
+    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('Failed to fetch');
     await waitFor(() => expect(screen.queryByText('1.2.3')).not.toBeInTheDocument());
+  });
+
+  it('lists the checks of the health, with the sentence of the one that is not healthy', async () => {
+    stubStatusOk(status, {
+      status: 'degraded',
+      checks: [
+        { name: 'database', status: 'healthy', reason: null, description: null },
+        {
+          name: 'collectors',
+          status: 'degraded',
+          reason: 'collector-needs-login',
+          description: 'A machine needs you to sign in again.',
+        },
+      ],
+    });
+
+    renderWithProviders(<Status />);
+
+    const row = rowOf(await screen.findByRole('rowheader', { name: 'collectors' }));
+    expect(within(row).getByText('Degraded')).toBeInTheDocument();
+    expect(within(row).getByText('A machine needs you to sign in again.')).toBeInTheDocument();
+    expect(within(rowOf(screen.getByRole('rowheader', { name: 'database' }))).getByText('Healthy')).toBeInTheDocument();
+  });
+
+  it('reads /api/v1/system/health', async () => {
+    const fetchMock = stubStatusOk();
+
+    renderWithProviders(<Status />);
+    await screen.findByRole('rowheader', { name: 'database' });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/system/health',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 });

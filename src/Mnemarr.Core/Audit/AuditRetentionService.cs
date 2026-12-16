@@ -1,20 +1,20 @@
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Mnemarr.Core.Hosting;
 using Mnemarr.Core.Storage;
 
 namespace Mnemarr.Core.Audit;
 
 /// <summary>Forgets the events of the audit log older than <see cref="AuditOptions.RetentionDays"/>: at start, then every six hours.</summary>
-public sealed partial class AuditRetentionService : BackgroundService
+public sealed partial class AuditRetentionService : PeriodicPassService
 {
-    private static readonly TimeSpan Every = TimeSpan.FromHours(6);
     private readonly IAuditLog _audit;
     private readonly IOptions<AuditOptions> _options;
     private readonly TimeProvider _clock;
     private readonly ILogger<AuditRetentionService> _logger;
 
     public AuditRetentionService(IAuditLog audit, IOptions<AuditOptions> options, TimeProvider clock, ILogger<AuditRetentionService> logger)
+        : base(TimeSpan.FromHours(6), clock)
     {
         _audit = audit;
         _options = options;
@@ -22,16 +22,10 @@ public sealed partial class AuditRetentionService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task PassAsync(CancellationToken cancellationToken)
     {
-        // Start does not wait for the first pass: a slow or locked database must not hold the host back.
-        await Task.Yield();
-        using var timer = new PeriodicTimer(Every, _clock);
-        do
-        {
-            Prune();
-        }
-        while (await WaitAsync(timer, stoppingToken));
+        Prune();
+        return Task.CompletedTask;
     }
 
     /// <summary>One pass.</summary>
@@ -48,18 +42,6 @@ public sealed partial class AuditRetentionService : BackgroundService
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogFailed(ex);
-        }
-    }
-
-    private static async Task<bool> WaitAsync(PeriodicTimer timer, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await timer.WaitForNextTickAsync(cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
         }
     }
 

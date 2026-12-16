@@ -50,7 +50,7 @@ export default function SourceForm({ kind, source, suggestedName = '', onDone }:
   const [branch, setBranch] = useState(source?.repository?.branch ?? '');
   const [credential, setCredential] = useState(source?.repository?.credential ?? '');
   const mutation = source ? update : create;
-  const git = origin === 'git';
+  const git = kind.gitCheckout && origin === 'git';
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -88,12 +88,14 @@ export default function SourceForm({ kind, source, suggestedName = '', onDone }:
         options={modeOptions}
         value={mode}
       />
-      <SelectField
-        label={translate('Origin')}
-        onChange={(event) => setOrigin(event.target.value)}
-        options={originOptions}
-        value={origin}
-      />
+      {kind.gitCheckout && (
+        <SelectField
+          label={translate('Origin')}
+          onChange={(event) => setOrigin(event.target.value)}
+          options={originOptions}
+          value={origin}
+        />
+      )}
       {git && (
         <>
           <TextField
@@ -127,7 +129,7 @@ export default function SourceForm({ kind, source, suggestedName = '', onDone }:
         <Button disabled={mutation.isPending} type="submit">
           {translate(source ? 'Save' : 'Create')}
         </Button>
-        {source && onDone && (
+        {onDone && (
           <Button onClick={onDone} variant="quiet">
             {translate('Cancel')}
           </Button>

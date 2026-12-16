@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGetText, apiSend, apiSendYaml } from 'Helpers/Api/apiGet';
 import { isApiPath, useApiQuery } from 'Helpers/Hooks/useApiQuery';
 
-export type SourceKind = 'Knowledge' | 'Memory' | 'ApplicationDocs' | 'Conversations' | 'Ideas';
+export type SourceKind = 'Knowledge' | 'Memory' | 'ApplicationDocs' | 'Conversations' | 'Ideas' | 'AgentsJournal';
 export type SourceMode = 'ReadOnly' | 'ReadWrite';
 
 export interface SourceItem {
@@ -67,6 +67,8 @@ export interface SourceKindItem {
   defaultMode: SourceMode;
   /** False for a kind that Mnemarr creates itself (the conversations): there is nothing to declare. */
   declarable: boolean;
+  /** False for a kind that is a plain folder, never a Git checkout (the agents journal). */
+  gitCheckout: boolean;
 }
 
 export interface NewSource {

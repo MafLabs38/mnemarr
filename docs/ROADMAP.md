@@ -135,6 +135,13 @@
 - Second pull request: "Talk about this idea" opens the chat on the idea, the conventions of the cards in the chat's prompt, and the policy that lets it write ideas without a card and on its own initiative.
 - Not now: ideas noticed in conversations and proposed in an "unsorted" list; a `ready` idea turned into a repository by Orchestrarr.
 
+### 11. The agents journal — **in progress** ([ADR 0055](adr/0055-the-agents-journal-is-a-source-written-by-a-service-account-masked-on-the-way-in-and-forgotten-after-a-retention.md))
+
+*Demo: a service account limited to the journal writes the note of a mission; a second, read-only one finds it by searching the name of the application; a secret in it is masked; a note past its retention is forgotten.*
+
+- First pull request (Mnemarr): the source kind `AgentsJournal` (also in the configuration document), masking on every write, the retention setting and its pass, the interface labels.
+- Second pull request (the product that runs the agents): writes one note per mission with the repository, and gives its agents a read-only way to consult it.
+
 ## Not now
 
-The reader and editor of notes beyond what exists, more kinds of sources, retention policies. The chat panel and the assistant runner are built ([ADR 0035](adr/0035-the-chat-is-a-panel-a-proxy-and-a-runner-with-adapters-for-any-model.md), [the chat](chat.md)); next for them: a second MCP server for the agent (Portarr, for what the infrastructure is today), Codex and Copilot adapters, a real provider for the OpenAI-compatible one. They come after the MVP, in the order the use shows.
+The reader and editor of notes beyond what exists, other kinds of sources, a retention for the other kinds. The chat panel and the assistant runner are built ([ADR 0035](adr/0035-the-chat-is-a-panel-a-proxy-and-a-runner-with-adapters-for-any-model.md), [the chat](chat.md)); next for them: a second MCP server for the agent (Portarr, for what the infrastructure is today), Codex and Copilot adapters, a real provider for the OpenAI-compatible one. They come after the MVP, in the order the use shows.

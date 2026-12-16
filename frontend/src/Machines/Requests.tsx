@@ -1,5 +1,6 @@
 import Alert from 'Components/Alert/Alert';
 import Button from 'Components/Form/Button';
+import tableStyles from 'Components/Table.module.css';
 import { formatDateTime } from 'Utilities/Date/formatDateTime';
 import translate from 'Utilities/String/translate';
 
@@ -15,12 +16,14 @@ function RequestRow({ request }: Readonly<{ request: EnrolmentItem }>) {
   const busy = approve.isPending || reject.isPending;
   return (
     <tr>
-      <th scope="row">{request.machine}</th>
-      <td>{translate(kindText[request.kind])}</td>
-      <td>{translate(stateText[request.state])}</td>
-      <td>{request.requestedBy}</td>
-      <td>{formatDateTime(request.expiresAt)}</td>
-      <td>
+      <th scope="row" data-label={translate('Machine')}>
+        {request.machine}
+      </th>
+      <td data-label={translate('Kind')}>{translate(kindText[request.kind])}</td>
+      <td data-label={translate('State')}>{translate(stateText[request.state])}</td>
+      <td data-label={translate('RequestedBy')}>{request.requestedBy}</td>
+      <td data-label={translate('ExpiresOn')}>{formatDateTime(request.expiresAt)}</td>
+      <td data-label={translate('Actions')}>
         <div className={styles.inline}>
           {request.state === 'pending' && (
             <Button
@@ -55,7 +58,7 @@ export default function Requests() {
     return <p>{translate('NoRequests')}</p>;
   }
   return (
-    <table className={styles.table}>
+    <table className={tableStyles.table}>
       <thead>
         <tr>
           <th scope="col">{translate('Machine')}</th>

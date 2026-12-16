@@ -1,7 +1,7 @@
 .hero {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 24px;
 }
 
 .logo {
@@ -36,4 +36,64 @@
   .text {
     align-items: center;
   }
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+  border: var(--borderWidth) solid var(--hairline);
+  border-radius: var(--radiusLarge);
+  background-color: var(--paperCard);
+  box-shadow: var(--shadowCard);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.tile:hover {
+  border-color: var(--hairlineStrong);
+}
+
+.tileLabel {
+  color: var(--inkMuted);
+  font-size: var(--fontSizeMeta);
+  font-weight: 700;
+}
+
+.tileValue {
+  font-family: var(--displayFontFamily);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.tileHint {
+  color: var(--inkSoft);
+  font-size: var(--fontSizeMeta);
+}
+
+.problems {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problems li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+
+.problemText {
+  color: var(--inkSoft);
 }

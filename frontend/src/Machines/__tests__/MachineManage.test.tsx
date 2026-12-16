@@ -210,8 +210,8 @@ describe('Managing a machine', () => {
     server([machine({ machine: 'laptop', programDiffers: true }), machine({ machine: 'server-1' })]);
     renderWithProviders(<Machines />);
 
-    expect(await screen.findByText('Another program than this Mnemarr carries')).toBeInTheDocument();
-    expect(screen.getAllByText('Another program than this Mnemarr carries')).toHaveLength(1);
+    expect(await screen.findByText('Not the program this Mnemarr carries')).toBeInTheDocument();
+    expect(screen.getAllByText('Not the program this Mnemarr carries')).toHaveLength(1);
   });
 
   it('says which version a machine installed with the installer can update to, and that instead of the program that differs', async () => {
@@ -222,7 +222,7 @@ describe('Managing a machine', () => {
     renderWithProviders(<Machines />);
 
     expect(await screen.findByText('Update available: 1.4.0')).toBeInTheDocument();
-    expect(screen.getAllByText('Another program than this Mnemarr carries')).toHaveLength(1);
+    expect(screen.getAllByText('Not the program this Mnemarr carries')).toHaveLength(1);
   });
 
   it('says why a collector that was installed with the installer cannot update', async () => {

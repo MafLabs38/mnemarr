@@ -6,6 +6,7 @@ import { type InitialEntry, MemoryRouter } from 'react-router-dom';
 import type { Identity } from 'Identity/identity';
 import type { Session } from 'Session/session';
 import { SessionProvider } from 'Session/SessionContext';
+import type { SystemHealth } from 'System/Status/useSystemHealth';
 import type { SystemStatus } from 'System/Status/useSystemStatus';
 
 export const adminSession: Session = {
@@ -120,9 +121,32 @@ export const status: SystemStatus = {
   uptimeSeconds: 7800,
 };
 
-/** The status endpoint answers with this status, and an administrator is signed in. Returns the mock, to assert on its calls. */
-export function stubStatusOk(body: SystemStatus = status) {
-  return stubApi((_method, path) => (path === '/auth/session' ? { body: adminSession } : { body }));
+export const healthyHealth: SystemHealth = {
+  status: 'healthy',
+  checks: [
+    { name: 'database', status: 'healthy', reason: null, description: null },
+    { name: 'sources', status: 'healthy', reason: null, description: null },
+  ],
+};
+
+/**
+ * The status endpoint answers with this status (and the health with `health`), and an administrator is signed in. Returns the mock, to assert on its calls.
+ * Any other address answers with the status too, as the tests that do not care about it expect.
+ */
+export function stubStatusOk(body: SystemStatus = status, health: SystemHealth = healthyHealth) {
+  return stubApi((_method, path) => {
+    if (path === '/auth/session') {
+      return { body: adminSession };
+    }
+    if (path === '/system/health') {
+      return { body: health };
+    }
+    // The lists that the Overview reads: empty, as a server with nothing in it.
+    if (/^\/(sources|collectors|audit)(\?|$)/.test(path)) {
+      return { body: [] };
+    }
+    return { body };
+  });
 }
 
 /** The status endpoint answers with an HTTP error. */

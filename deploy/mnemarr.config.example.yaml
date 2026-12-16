@@ -35,3 +35,9 @@ applicationDocs:
 ideas:
   - name: ideas
     path: /vaults/ideas
+
+# The agents journal (ADR 0055): at most one. A plain folder, not a Git checkout: its notes are written by the service account of a product that acts
+# (one note per mission), masked on the way in, and forgotten after `MNEMARR__JOURNAL__RETENTIONDAYS` days (90 by default).
+agentsJournal:
+  - name: agents-journal
+    path: /vaults/agents-journal

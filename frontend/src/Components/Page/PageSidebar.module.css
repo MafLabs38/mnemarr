@@ -62,38 +62,25 @@
   font-weight: 800;
 }
 
-/* Folded by hand (or from the start, on a tablet held upright): the page takes the room. Not on a phone, where the menu is a bar. */
-@media (width > 768px) {
-  .folded {
-    display: none;
-  }
+/* Folded by hand, or from the start on a phone and on a tablet held upright: the page takes the room, and the toggle of the header brings the menu back. */
+.folded {
+  display: none;
 }
 
-/* Small screens: the menu becomes a horizontal bar under the header. */
+/* Small screens: the menu is the same list, under the header and over the width of the page, instead of a column at its side. */
 @media (width <= 768px) {
   .sidebar {
     position: static;
     flex: none;
-    flex-direction: row;
-    align-items: center;
     align-self: stretch;
     height: auto;
     padding: 8px 12px;
-    gap: 8px;
     border-right: none;
     border-bottom: var(--borderWidth) solid var(--hairline);
   }
 
   .menu {
-    flex-direction: row;
-    min-width: 0;
-    overflow: auto hidden;
-  }
-
-  .link,
-  .activeLink,
-  .soonEntry {
-    padding: 8px 12px;
+    overflow: visible;
   }
 
   /* Hidden from the eye to save room, but still read: "Sources, Soon". */

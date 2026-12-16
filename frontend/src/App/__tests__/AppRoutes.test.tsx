@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 
-import { readerSession, renderWithProviders, stubApi } from '__tests__/render';
+import { adminSession, readerSession, renderWithProviders, stubApi } from '__tests__/render';
 import AppRoutes from 'App/AppRoutes';
 
 describe('AppRoutes', () => {
@@ -23,5 +23,17 @@ describe('AppRoutes', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('opens a page that is loaded on demand, through the loading indicator', async () => {
+    stubApi((_method, path) => (path.startsWith('/auth/session') ? { body: adminSession } : { body: [] }));
+
+    renderWithProviders(<AppRoutes />, '/sources');
+
+    // While the page is fetched, the landmark that the skip link points to is already there
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sources' })).toBeInTheDocument();
+    expect(screen.getAllByRole('main')).toHaveLength(1);
   });
 });

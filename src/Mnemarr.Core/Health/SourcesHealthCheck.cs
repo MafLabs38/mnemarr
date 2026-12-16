@@ -33,16 +33,23 @@ public sealed class SourcesHealthCheck : IHealthCheck
         {
             var missing = _catalog.Kinds().Where(status => !status.Satisfied).Select(status => status.Rule.Kind.ToString()).ToList();
             var sources = _catalog.List(SourceScope.All);
-            var unreadable = sources.Where(source => _outcomes.Of(source.Id)?.Failed == true || _syncs.Of(source.Id)?.Failed == true).Select(source => source.Name).ToList();
+            var failing = sources.Where(source => _outcomes.Of(source.Id)?.Failed == true || _syncs.Of(source.Id)?.Failed == true).ToList();
+            // The sentence is read by whoever may read the system page, who may not read the conversations: a conversation source is counted here, never named
+            var unreadable = failing.Where(source => source.Kind != SourceKind.Conversations).Select(source => source.Name).ToList();
+            var hidden = failing.Count - unreadable.Count;
+            if (hidden > 0)
+            {
+                unreadable.Add(hidden == 1 ? "1 source of conversations" : $"{hidden} sources of conversations");
+            }
             var failed = $"The last scan or sync of a source failed: {string.Join(", ", unreadable)}.";
             if (missing.Count > 0)
             {
                 // Both are said: a source whose folder was unmounted must not hide behind the memory vault that is not there yet.
                 var missingText = $"A required source is not declared: {string.Join(", ", missing)}.";
-                return Task.FromResult(HealthReasons.Degraded("source-missing", unreadable.Count == 0 ? missingText : $"{missingText} {failed}"));
+                return Task.FromResult(HealthReasons.Degraded("source-missing", failing.Count == 0 ? missingText : $"{missingText} {failed}"));
             }
 
-            return Task.FromResult(unreadable.Count == 0 ? HealthCheckResult.Healthy() : HealthReasons.Degraded("source-unreadable", failed));
+            return Task.FromResult(failing.Count == 0 ? HealthCheckResult.Healthy() : HealthReasons.Degraded("source-unreadable", failed));
         }
         catch (Exception ex) when (StorageErrors.IsUnavailable(ex))
         {

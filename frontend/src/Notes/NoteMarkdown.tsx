@@ -2,19 +2,23 @@ import { Children, createContext, type ReactNode, useContext } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import { Link } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
 
 import { apiUrl } from 'Helpers/Api/apiGet';
 import translate from 'Utilities/String/translate';
 
 import { FILE_SCHEME, NOTE_SCHEME, parseFileAddress, parseNoteAddress, UNRESOLVED_SCHEME } from './addresses';
+import MathFormula from './MathFormula';
 import MermaidDiagram from './MermaidDiagram';
 import { filePath, headingSlug, type Note } from './notes';
 import styles from './Notes.module.css';
 import { useNoteAddress } from './readerScope';
 import remarkCallouts from './remarkCallouts';
 import remarkLineBreaks from './remarkLineBreaks';
+import remarkMathRules from './remarkMathRules';
 
 const MERMAID_CLASS = 'language-mermaid';
+const MATH_CLASS = 'language-math';
 const ALLOWED = new Set(['http:', 'https:', 'mailto:', NOTE_SCHEME, FILE_SCHEME, UNRESOLVED_SCHEME]);
 
 /** The note being rendered: its links and embeds say where an address leads, and its path is where a relative address starts. */
@@ -37,19 +41,30 @@ function useNoteBeingRendered(): Note {
   return note;
 }
 
-function NoteCode({ className, children }: Readonly<{ className?: string; children?: ReactNode }>) {
-  return className === MERMAID_CLASS ? (
-    <MermaidDiagram source={String(children).replace(/\n$/, '')} />
-  ) : (
-    <code className={className}>{children}</code>
-  );
+/** What `remark-math` writes for a formula: `language-math`, with `math-display` for a block (`$$`) and `math-inline` for the others. */
+function isMath(className: string | undefined): boolean {
+  return className?.split(' ').includes(MATH_CLASS) === true;
 }
 
+function NoteCode({ className, children }: Readonly<{ className?: string; children?: ReactNode }>) {
+  if (className === MERMAID_CLASS) {
+    return <MermaidDiagram source={String(children).replace(/\n$/, '')} />;
+  }
+  if (isMath(className)) {
+    const display = className?.includes('math-display') === true;
+    const source = String(children).replace(/\n$/, '');
+    // Another formula in the same place starts again undrawn, rather than showing the one before.
+    return <MathFormula key={`${display}${source}`} display={display} source={source} />;
+  }
+  return <code className={className}>{children}</code>;
+}
+
+/** A block that is drawn by a component of its own (a diagram, a formula) is not a code block: it has no frame. */
 function NotePre({ children }: Readonly<{ children?: ReactNode }>) {
   const code = Children.toArray(children)[0];
-  const isDiagram =
-    typeof code === 'object' && 'props' in code && (code.props as { className?: string }).className === MERMAID_CLASS;
-  return isDiagram ? <>{children}</> : <pre>{children}</pre>;
+  const className =
+    typeof code === 'object' && 'props' in code ? (code.props as { className?: string }).className : undefined;
+  return className === MERMAID_CLASS || isMath(className) ? <>{children}</> : <pre>{children}</pre>;
 }
 
 function NoteAnchor({ href, children }: Readonly<{ href?: string; children?: ReactNode }>) {
@@ -128,9 +143,9 @@ const components: Components = {
   h5: heading('h5'),
   h6: heading('h6'),
 };
-const remarkPlugins = [remarkGfm, remarkCallouts, remarkLineBreaks];
+const remarkPlugins = [remarkGfm, remarkMath, remarkMathRules, remarkCallouts, remarkLineBreaks];
 
-/** The Markdown of a note, rendered without raw HTML, with its wikilinks resolved, its images fetched from its own source, and its callouts. */
+/** The Markdown of a note, rendered without raw HTML, with its wikilinks resolved, its images fetched from its own source, its callouts and its formulas. */
 export default function NoteMarkdown({ note }: Readonly<{ note: Note }>) {
   return (
     <NoteContext.Provider value={note}>

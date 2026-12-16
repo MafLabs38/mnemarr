@@ -66,7 +66,26 @@ public sealed class ConfigurationApplierFixture : IDisposable
     {
         var plan = _subject.Apply(new ConfigurationDocument { Ideas = [new SourceEntry { Name = "a", Path = Folder("a") }, new SourceEntry { Name = "b", Path = Folder("b") }] }, "ci");
 
-        plan.Errors.Should().ContainSingle().Which.Should().Contain("at most one ideas vault");
+        plan.Errors.Should().ContainSingle().Which.Should().Contain("at most 1 source");
+        _store.List().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void should_declare_the_journal_of_the_agents_open_for_writing_and_refuse_two_of_them()
+    {
+        var created = _subject.Apply(new ConfigurationDocument { AgentsJournal = [new SourceEntry { Name = "agents-journal", Path = Folder("journal") }] }, "ci");
+        var two = _subject.Apply(new ConfigurationDocument { AgentsJournal = [new SourceEntry { Name = "a", Path = Folder("a") }, new SourceEntry { Name = "b", Path = Folder("b") }] }, "ci");
+
+        created.Items.Should().ContainSingle().Which.Should().Match<PlanItem>(item => item.Action == PlanAction.Create && item.Kind == SourceKind.AgentsJournal && item.Mode == SourceMode.ReadWrite);
+        two.Errors.Should().ContainSingle().Which.Should().Contain("at most 1 source");
+    }
+
+    [Fact]
+    public void should_refuse_a_journal_of_the_agents_that_is_a_git_checkout()
+    {
+        var plan = _subject.Apply(new ConfigurationDocument { AgentsJournal = [new SourceEntry { Name = "agents-journal", Path = Path.Combine(_workspace.SourcesFolder, "journal"), Repository = new RepositoryEntry { Url = "https://github.example/org/journal" } }] }, "ci");
+
+        plan.Errors.Should().ContainSingle().Which.Should().Contain("plain folder");
         _store.List().Should().BeEmpty();
     }
 

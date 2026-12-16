@@ -263,7 +263,7 @@ public sealed class LibGit2Engine : IGitEngine
     {
         var path = (conflict.Ours ?? conflict.Theirs ?? conflict.Ancestor).Path;
         var versions = new[] { conflict.Ancestor, conflict.Ours, conflict.Theirs }.Select(entry => entry is null ? null : repository.Lookup<Blob>(entry.Id)).ToList();
-        if (!IsNote(path) || versions.Any(blob => blob is not null && (blob.IsBinary || blob.Size > MaxTextBytes)))
+        if (!MarkdownNotes.IsNote(path) || versions.Any(blob => blob is not null && (blob.IsBinary || blob.Size > MaxTextBytes)))
         {
             // What is not a note, or not text, is not shown and not settled here: it is left to a person with the repository.
             return new GitConflictFile(path, null, null, null, ByHand: true);
@@ -271,10 +271,6 @@ public sealed class LibGit2Engine : IGitEngine
 
         return new GitConflictFile(path, versions[0]?.GetContentText(), versions[1]?.GetContentText(), versions[2]?.GetContentText(), ByHand: false);
     }
-
-    /// <summary>A note is a visible Markdown file inside the repository, as everywhere else (ADR 0023 §2): plain names, none hidden, with a Markdown extension.</summary>
-    private static bool IsNote(string path) =>
-        MarkdownNotes.MarkdownExtensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) && path.Split('/').All(part => part.Length > 0 && !part.StartsWith('.'));
 
     public string? Commit(string folder, IReadOnlyCollection<string> paths, string message, GitAuthor author)
     {

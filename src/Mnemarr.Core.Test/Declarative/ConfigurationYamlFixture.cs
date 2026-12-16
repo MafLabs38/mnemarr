@@ -129,6 +129,7 @@ public sealed class ConfigurationYamlFixture
             new Source(Guid.NewGuid(), "memory", SourceKind.Memory, SourceMode.ReadWrite, "/vaults/memory", at, Managed: true),
             new Source(Guid.NewGuid(), "courses", SourceKind.Knowledge, SourceMode.ReadWrite, "/vaults/courses", at),
             new Source(Guid.NewGuid(), "ideas", SourceKind.Ideas, SourceMode.ReadWrite, "/vaults/ideas", at),
+            new Source(Guid.NewGuid(), "agents-journal", SourceKind.AgentsJournal, SourceMode.ReadWrite, "/vaults/agents-journal", at),
         };
 
         var text = ConfigurationYaml.Export(sources);
@@ -139,6 +140,7 @@ public sealed class ConfigurationYamlFixture
         back.Knowledge!.Select(e => e.Name).Should().Equal("courses", "work");
         back.ApplicationDocs.Should().BeEmpty();
         back.Ideas.Should().ContainSingle().Which.Should().BeEquivalentTo(new SourceEntry { Name = "ideas", Path = "/vaults/ideas", Mode = "ReadWrite" });
+        back.AgentsJournal.Should().ContainSingle().Which.Should().BeEquivalentTo(new SourceEntry { Name = "agents-journal", Path = "/vaults/agents-journal", Mode = "ReadWrite" });
     }
 
     [Fact]

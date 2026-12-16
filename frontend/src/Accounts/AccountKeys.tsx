@@ -9,6 +9,7 @@ import LoadingIndicator from 'Components/LoadingIndicator';
 import PageContent from 'Components/Page/PageContent';
 import PageContentBody from 'Components/Page/PageContentBody';
 import PageHeading from 'Components/Page/PageHeading';
+import tableStyles from 'Components/Table.module.css';
 import { copyText } from 'Utilities/Clipboard/copyText';
 import { formatDateTime } from 'Utilities/Date/formatDateTime';
 import translate from 'Utilities/String/translate';
@@ -121,7 +122,7 @@ export default function AccountKeys() {
           {keys.data.length === 0 ? (
             <p>{translate('NoKeys')}</p>
           ) : (
-            <table className={styles.table}>
+            <table className={tableStyles.table}>
               <thead>
                 <tr>
                   <th scope="col">{translate('Name')}</th>
@@ -135,14 +136,18 @@ export default function AccountKeys() {
               <tbody>
                 {keys.data.map((key) => (
                   <tr key={key.id}>
-                    <th scope="row">{key.name}</th>
-                    <td>
+                    <th scope="row" data-label={translate('Name')}>
+                      {key.name}
+                    </th>
+                    <td data-label={translate('Prefix')}>
                       <code>{key.prefix}</code>
                     </td>
-                    <td>{keyState(key)}</td>
-                    <td>{key.lastUsedAt ? formatDateTime(key.lastUsedAt) : translate('NeverUsed')}</td>
-                    <td>{formatDateTime(key.expiresAt)}</td>
-                    <td>
+                    <td data-label={translate('State')}>{keyState(key)}</td>
+                    <td data-label={translate('LastUsed')}>
+                      {key.lastUsedAt ? formatDateTime(key.lastUsedAt) : translate('NeverUsed')}
+                    </td>
+                    <td data-label={translate('ExpiresOn')}>{formatDateTime(key.expiresAt)}</td>
+                    <td data-label={translate('Actions')}>
                       {!key.revokedAt && (
                         <Button
                           aria-label={translate('RevokeKey', { name: key.name })}
