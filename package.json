@@ -41,8 +41,6 @@
     "@axe-core/playwright": "4.14.0",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.64.1",
-    "@stryker-mutator/core": "10.1.1",
-    "@stryker-mutator/vitest-runner": "10.1.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",
@@ -70,7 +68,6 @@
   },
   "resolutions": {
     "**/@eslint/config-array/minimatch": "11.0.10",
-    "**/@stryker-mutator/core/minimatch": "11.0.10",
     "**/@typescript-eslint/typescript-estree/minimatch": "11.0.10",
     "**/eslint-plugin-sonarjs/minimatch": "11.0.10",
     "**/eslint/minimatch": "11.0.10",
