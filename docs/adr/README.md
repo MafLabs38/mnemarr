@@ -60,3 +60,4 @@ An accepted ADR is never edited to change its decision: a new ADR supersedes it.
 | [0054](0054-a-diverged-git-source-is-merged-and-its-conflicts-are-settled-by-the-assistant.md) | A diverged Git source is merged, and its conflicts are settled by the assistant | D-74 |
 | [0055](0055-the-agents-journal-is-a-source-written-by-a-service-account-masked-on-the-way-in-and-forgotten-after-a-retention.md) | The agents journal is a source written by a service account, masked on the way in and forgotten after a retention | D-75 |
 | [0056](0056-formulas-are-drawn-by-katex-from-the-dollars-of-obsidian.md) | Formulas are drawn by KaTeX, from the dollar signs of Obsidian | D-76 |
+| [0057](0057-the-pipeline-waits-for-nothing-it-does-not-need.md) | The pipeline waits for nothing it does not need | D-77 |

@@ -19,7 +19,7 @@
     <!-- Arrives through other packages; patched in 10.0.16 (GHSA-jhxf-6qff-p2jg) -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="LibGit2Sharp" Version="0.31.0" />
-    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>
     <!-- The SonarQube rules, in the build and the IDE (see Directory.Build.props and .editorconfig). -->
