@@ -37,7 +37,7 @@ Later levels (Testcontainers for external services, a recorded fixture of the as
 | Unit tests | 100 % green, under 3 minutes |
 | Integration | 100 % green |
 | E2E smoke | 100 % green on every pull request, with no accessibility violation |
-| Collector | `cargo fmt --check`, `cargo clippy -D warnings`, tests, on Linux and Windows |
+| Collector | `cargo fmt --check`, `cargo clippy -D warnings`, tests, on Linux and Windows; on a pull request into `develop`, only when `collector/`, `tools/installer/` or the pipeline change (a push and a pull request into `main` always, ADR 0057) |
 | Static analysis | The SonarQube rules run in the build (C# analyzer, warnings are errors) and in ESLint (SonarJS, unicorn, jsx-a11y): zero warnings, so a smell fails before the push. The server quality gate says the same thing after |
 | Security | CodeQL (security queries, no new high or critical alert), gitleaks, Trivy |
 

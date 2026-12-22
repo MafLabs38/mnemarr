@@ -26,6 +26,37 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
+  # What a pull request into develop touches: the collector and its installer (about nine minutes on Windows) are checked on such a pull request only when their files change.
+  # A push, a run by hand and a pull request into main (the release) check everything (ADR 0057).
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      collector: ${{ steps.which.outputs.collector }}
+    steps:
+      - id: which
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          if [ "$EVENT" != "pull_request" ] || [ "$BASE" = "main" ]; then
+            echo "collector=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # When the list cannot be read, everything is checked.
+          if files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate -q '.[].filename') && ! grep -qE '^(collector/|tools/installer/|\.github/workflows/ci\.yml$)' <<<"$files"; then
+            echo "collector=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "collector=true" >> "$GITHUB_OUTPUT"
+          fi
+
   lint:
     name: lint
     runs-on: ubuntu-latest
@@ -50,7 +81,6 @@ jobs:
   test-backend:
     name: test-backend
     runs-on: ubuntu-latest
-    needs: lint
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -94,7 +124,6 @@ jobs:
   test-frontend:
     name: test-frontend
     runs-on: ubuntu-latest
-    needs: lint
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -115,7 +144,6 @@ jobs:
   e2e-smoke:
     name: e2e-smoke
     runs-on: ubuntu-latest
-    needs: [test-backend, test-frontend]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -149,6 +177,8 @@ jobs:
   # it has its own checks on both, then a smoke test of the real binary.
   collector:
     name: collector (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.collector == 'true'
     # The Linux program is built on a runner that is pinned, not on `ubuntu-latest`: the oldest system that runs it is part of what is promised (docs/collector.md).
     runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
     # A test that starts the collector in the background must end: if one hangs, the job is stopped here, not after six hours.
@@ -384,7 +414,8 @@ jobs:
   installer-smoke:
     name: installer (windows)
     runs-on: windows-latest
-    needs: [collector]
+    needs: [changes, collector]
+    if: ${{ !cancelled() && needs.collector.result == 'success' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -485,8 +516,8 @@ jobs:
           # poisoned layer into the image published under the version), and writes none. Other builds use the cache.
           no-cache: ${{ needs.release.outputs.version != '' }}
           cache-from: ${{ needs.release.outputs.version == '' && 'type=gha' || '' }}
-          # Nor does a release write the cache that later builds read.
-          cache-to: ${{ needs.release.outputs.version == '' && 'type=gha,mode=max' || '' }}
+          # Nor does a release write the cache that later builds read. The others write the layers of the final image only (`mode=min`): all the layers of all the stages took 3 to 4 minutes each to write, more than the cache ever saved (ADR 0057).
+          cache-to: ${{ needs.release.outputs.version == '' && 'type=gha,mode=min' || '' }}
       # The assistant runner of the chat (ADR 0035) is a companion with its own image, built from agent/ and tagged the same way.
       - id: meta-agent
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
@@ -506,7 +537,7 @@ jobs:
           labels: ${{ steps.meta-agent.outputs.labels }}
           no-cache: ${{ needs.release.outputs.version != '' }}
           cache-from: ${{ needs.release.outputs.version == '' && 'type=gha,scope=agent' || '' }}
-          cache-to: ${{ needs.release.outputs.version == '' && 'type=gha,mode=max,scope=agent' || '' }}
+          cache-to: ${{ needs.release.outputs.version == '' && 'type=gha,mode=min,scope=agent' || '' }}
       # The embedding server (ADR 0040) computes the vectors on a GPU for a Mnemarr elsewhere: its own image, built from the same code, linux/amd64 only (the GPU build of the
       # engine is published for that). It is built here and published like the others; whether it runs on a GPU is for the people who run it.
       - id: meta-embedder
@@ -529,4 +560,4 @@ jobs:
           build-args: VERSION=${{ steps.version.outputs.value }}
           no-cache: ${{ needs.release.outputs.version != '' }}
           cache-from: ${{ needs.release.outputs.version == '' && 'type=gha,scope=embedder' || '' }}
-          cache-to: ${{ needs.release.outputs.version == '' && 'type=gha,mode=max,scope=embedder' || '' }}
+          cache-to: ${{ needs.release.outputs.version == '' && 'type=gha,mode=min,scope=embedder' || '' }}
