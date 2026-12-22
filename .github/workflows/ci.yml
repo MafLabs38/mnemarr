@@ -31,6 +31,7 @@ jobs:
   changes:
     name: changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
@@ -60,6 +61,7 @@ jobs:
   lint:
     name: lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -81,6 +83,7 @@ jobs:
   test-backend:
     name: test-backend
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -124,6 +127,7 @@ jobs:
   test-frontend:
     name: test-frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -144,6 +148,7 @@ jobs:
   e2e-smoke:
     name: e2e-smoke
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -230,6 +235,7 @@ jobs:
   sonarqube:
     name: sonarqube
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [test-backend, test-frontend]
     # Runs once a SonarQube server is configured (repository variable + secret). Skipped on a Dependabot pull request:
     # GitHub gives its runs no repository secret (the token would be empty); the build and the tests still check it.
@@ -277,6 +283,7 @@ jobs:
   security:
     name: security
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -304,6 +311,7 @@ jobs:
   sonar-not-configured:
     name: sonar-not-configured
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.SONAR_HOST_URL == '' }}
     steps:
       - run: echo "::warning title=No release::SONAR_HOST_URL is not set, so the SonarQube analysis was skipped; a release needs it to have passed. Nothing was released or published (docs/releasing.md)."
@@ -312,6 +320,7 @@ jobs:
   release-tooling:
     name: release-tooling
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -333,6 +342,7 @@ jobs:
   release:
     name: release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # The same list as the `image` job below: a gate added to one is added to the other (tools/release/test checks it, and reads
     # `needs` as one inline list and `if` as a folded `>-` block: that format is load-bearing).
     needs: [lint, test-backend, test-frontend, e2e-smoke, collector, installer-smoke, sonarqube, security, release-tooling]
@@ -377,6 +387,7 @@ jobs:
   installer:
     name: installer
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [collector, release]
     if: ${{ !cancelled() && needs.collector.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
     steps:
@@ -438,6 +449,7 @@ jobs:
   image:
     name: image
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # The same gates as the `release` job above, and that job.
     needs: [lint, test-backend, test-frontend, e2e-smoke, collector, installer-smoke, installer, sonarqube, security, release-tooling, release]
     if: >-
