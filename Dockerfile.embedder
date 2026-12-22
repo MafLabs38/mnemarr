@@ -5,7 +5,7 @@
 # The base images are pinned by digest (the tag says what they are, the digest what they were when a release was built); Dependabot moves both.
 # Tag and digest together are on purpose, an exception to SonarQube's docker:S8431 stated in ci.yml and ADR 0013: do not "fix" it.
 
-FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS native
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS native
 RUN apk add --no-cache bash curl unzip
 COPY tools/native /tools/native
 RUN /tools/native/fetch-model.sh /out/models/granite-embedding-97m-multilingual-r2 \
