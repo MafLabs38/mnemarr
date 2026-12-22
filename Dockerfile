@@ -7,15 +7,16 @@
 # per architecture, and it only copies files, so a multi-architecture image is built without emulation.
 # The constraint that comes with it: an asset that differs per architecture (a native library) must be chosen with ARG TARGETARCH
 # (or `dotnet publish -a`), never by the architecture of the builder, or the arm64 image gets amd64 files and fails only when it runs.
-FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS frontend
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS frontend
 WORKDIR /build
 COPY package.json yarn.lock ./
-RUN corepack enable && yarn install --frozen-lockfile
+# Node 26 images no longer ship corepack: it is installed first, to get the Yarn 1 of package.json.
+RUN npm install -g corepack && corepack enable && yarn install --frozen-lockfile
 COPY frontend ./frontend
 RUN yarn build
 
 # The search by meaning (ADR 0034): the vector library for the target architecture and the model, each fetched at a pinned version and verified by checksum.
-FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS native
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS native
 RUN apk add --no-cache bash curl
 COPY tools/native /tools/native
 # The model is the same for every architecture and the largest download: it comes before the architecture, so that a multi-architecture build has one layer of it.
