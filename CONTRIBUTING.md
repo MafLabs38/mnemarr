@@ -27,7 +27,7 @@ Direct pushes to `main` and `develop` are blocked for everyone. One vertical (a 
 
 ## Development setup
 
-Needs the .NET 10 SDK, Node 22 with Yarn 1, Rust (stable) and Docker.
+Needs the .NET 10 SDK, Node 26 with Yarn 1, Rust (stable) and Docker.
 
 ```bash
 yarn install --frozen-lockfile
