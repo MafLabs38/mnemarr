@@ -57,7 +57,7 @@
     "eslint-plugin-sonarjs": "4.2.3",
     "eslint-plugin-unicorn": "79.0.0",
     "globals": "17.15.0",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "prettier": "3.10.3",
     "stylelint": "17.16.0",
     "stylelint-config-standard": "40.0.0",
