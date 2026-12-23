@@ -71,6 +71,7 @@
     "**/@typescript-eslint/typescript-estree/minimatch": "11.0.10",
     "**/eslint-plugin-sonarjs/minimatch": "11.0.10",
     "**/eslint/minimatch": "11.0.10",
+    "**/micromark-extension-math/katex": "0.19.1",
     "cross-spawn": "7.1.1",
     "qs": "6.16.1"
   }
