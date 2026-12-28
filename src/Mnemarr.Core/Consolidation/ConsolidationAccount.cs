@@ -12,7 +12,7 @@ public sealed class ConsolidationAccount
 
     private readonly IAccountStore _accounts;
     private readonly AccountService _service;
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
 
     public ConsolidationAccount(IAccountStore accounts, AccountService service)
     {
