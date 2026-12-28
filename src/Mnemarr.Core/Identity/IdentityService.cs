@@ -26,8 +26,8 @@ public sealed class IdentityService
     private readonly IAuditLog _audit;
     private readonly BrandingOptions _options;
     private readonly TimeProvider _clock;
-    private readonly object _fileLock = new();
-    private readonly object _writes = new();
+    private readonly Lock _fileLock = new();
+    private readonly Lock _writes = new();
     private (string Path, DateTime Modified, long Length, IdentityLogoFile? Logo, string? Problem)? _file;
 
     public IdentityService(IIdentityStore store, IAuditLog audit, IOptions<BrandingOptions> options, TimeProvider clock)

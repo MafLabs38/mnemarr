@@ -392,7 +392,7 @@ export class SessionManager {
       case 'session':
         if (conversation.agentSessionId !== event.agentSessionId) {
           conversation.agentSessionId = event.agentSessionId;
-          this.store.save(conversation); // never rejects: a failure is reported by the store
+          void this.store.save(conversation); // never rejects: a failure is reported by the store
         }
         return;
       case 'permission-request':
@@ -466,7 +466,7 @@ export class SessionManager {
     if (!transientTypes.has(event.type)) {
       conversation.events.push(envelope);
       conversation.updatedAt = envelope.at;
-      this.store.save(conversation); // never rejects: a failure is reported by the store
+      void this.store.save(conversation); // never rejects: a failure is reported by the store
     }
     for (const listener of this.listeners.get(id) ?? []) {
       listener(envelope);
