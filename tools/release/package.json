@@ -19,8 +19,8 @@
   "resolutions": {
     "@semantic-release/npm": "npm:@semantic-release/error@4.0.0",
     "cross-spawn": "7.1.1",
-    "glob": "14.0.6",
-    "minimatch": "11.0.25",
-    "tar": "8.1.9"
+    "glob": "15.0.14",
+    "minimatch": "11.0.26",
+    "tar": "8.2.1"
   }
 }
